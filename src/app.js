@@ -29,8 +29,13 @@ const themeColor = document.querySelector('meta[name="theme-color"]');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const tileNames = Object.fromEntries(TILES.map(tile => [tile.id, tile.name]));
-const tilePlurals = Object.fromEntries(TILES.map(tile => [tile.id, tile.plural]));
+const defaultPieces = Object.fromEntries(TILES.map(tile => [tile.id, tile]));
+const chapterPieces = {
+  philadelphia: { orange: { name: 'Liberty Bell', plural: 'Liberty Bells', art: 'liberty-bell' } },
+  boston: { rose: { name: 'Red baseball socks', plural: 'Pairs of red baseball socks', art: 'red-baseball-socks' } },
+  'the-gold-coast': { orange: { name: 'Nutmeg', plural: 'Nutmegs', art: 'nutmeg' } },
+  'new-york-nights': { gold: { name: 'Golden apple', plural: 'Golden apples', art: 'golden-apple' } },
+};
 const powers = {
   row: { name: 'Row beam', fired: 'Row cleared!', tip: 'Slide it to clear the row it lands in.' },
   column: { name: 'Column beam', fired: 'Column cleared!', tip: 'Slide it to clear the column it lands in.' },
@@ -52,6 +57,7 @@ let progress = loadProgress();
 let resources = loadPlayResources();
 let betweenRounds = Boolean(progress.completed[1]);
 let game;
+let pieces = defaultPieces;
 let usedSupernova = false;
 let view = 'play';
 let filter = 'all';
@@ -105,7 +111,9 @@ window.addEventListener('pagehide', releaseAudio);
 function gem(type, power) {
   const mark = powerMarks[power];
   const badge = mark || power === 'burst' ? `<span class="power-mark ${power}">${mark ?? ''}</span>` : '';
-  return `<span class="gem ${type}${power ? ` is-${power}` : ''}" aria-hidden="true">${badge}</span>`;
+  const art = pieces[type].art;
+  const style = art ? ` style="--tile-image:url('./assets/piece-${art}.png')"` : '';
+  return `<span class="gem ${type}${power ? ` is-${power}` : ''}"${style} aria-hidden="true">${badge}</span>`;
 }
 
 function imagePath(filename) {
@@ -216,7 +224,8 @@ function renderBoard(colors) {
     }
     node.removeAttribute('aria-hidden');
     node.tabIndex = index === focusIndex ? 0 : -1;
-    const shape = `${cell.type}/${cell.power ?? ''}`;
+    const piece = pieces[cell.type];
+    const shape = `${cell.type}/${cell.power ?? ''}/${piece.art ?? ''}`;
     if (node.dataset.shape !== shape) {
       node.dataset.shape = shape;
       node.innerHTML = gem(cell.type, cell.power);
@@ -224,8 +233,8 @@ function renderBoard(colors) {
     node.className = `tile${cell.frost ? clothLevel() ? ' fabric' : ' frosted' : ''}`;
     if (cell.power) node.dataset.power = cell.power;
     else delete node.dataset.power;
-    const name = cell.power ? powers[cell.power].name : tileNames[cell.type];
-    const matchType = cell.power === 'burst' ? ` (matches ${tilePlurals[cell.type].toLowerCase()})` : '';
+    const name = cell.power ? powers[cell.power].name : piece.name;
+    const matchType = cell.power === 'burst' ? ` (matches ${piece.plural.toLowerCase()})` : '';
     const marking = cell.frost ? clothLevel() ? ' over stitched cloth' : ' over frost' : '';
     node.setAttribute('aria-label', `${name}${matchType}${marking}, row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`);
   });
@@ -265,7 +274,7 @@ function showHintMessage() {
   const { from, to, match, triggered } = hint;
   const [, direction] = swapDirections[to - from];
   const { type, power } = game.board[from];
-  const piece = (power ? powers[power].name : tileNames[type]).toLowerCase();
+  const piece = (power ? powers[power].name : pieces[type].name).toLowerCase();
   const action = selected === null ? `Slide the ${piece} one space ${direction}` : 'Tap the other gold-outlined piece';
   let effect = `fire the ${piece}`;
   if (match) {
@@ -286,7 +295,7 @@ function renderHud(remaining = game.remaining, score = game.score) {
   movesCount.parentElement.classList.toggle('is-low', game.moves <= 4);
   byId('score-count').textContent = score.toLocaleString();
   byId('goals').innerHTML = Object.entries(remaining).map(([type, count]) => {
-    const label = type === 'frost' ? clothLevel() ? 'Cloth squares' : 'Frost squares' : tilePlurals[type];
+    const label = type === 'frost' ? clothLevel() ? 'Cloth squares' : 'Frost squares' : pieces[type].plural;
     const picture = type === 'frost' ? `<span class="${clothLevel() ? 'fabric' : 'frost'}-sample" aria-hidden="true"></span>` : gem(type);
     return `<span class="goal${count ? '' : ' is-done'}" title="${count ? `${count} ${label} remaining` : `${label} goal complete`}"><span class="sr-only">${label} ${count ? `${count} remaining` : 'goal complete'}</span>${picture}<span aria-hidden="true">${count || '✓'}</span></span>`;
   }).join('');
@@ -299,6 +308,8 @@ function startLevel(level, focus = true, cached) {
     return;
   }
   game = cached?.game ?? createGame(level);
+  const chapter = chapterForLevel(game.level.id);
+  pieces = { ...defaultPieces, ...chapterPieces[chapter.id] };
   usedSupernova = cached?.boosted ?? false;
   betweenRounds = game.status === 'lost' && Boolean(progress.completed[1]);
   outcome = game.status === 'lost' ? { status: 'lost' } : null;
@@ -319,7 +330,6 @@ function startLevel(level, focus = true, cached) {
   board.setAttribute('aria-label', game.level.shape
     ? `${game.level.shape}-shaped board, ${game.board.filter(Boolean).length} playable positions`
     : '7 by 7 puzzle board');
-  const chapter = chapterForLevel(level);
   document.body.dataset.chapter = chapter.art;
   document.body.dataset.district = chapter.id;
   byId('level-number').textContent = `Level ${level}`;
