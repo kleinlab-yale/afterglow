@@ -1,0 +1,216 @@
+import { deepEqual, equal, ok } from 'node:assert/strict';
+import { test } from 'node:test';
+import { createGame, findHint, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js';
+
+function fixture(level = 1) {
+  const game = createGame(level);
+  game.remaining = { rose: 100, frost: 2 };
+  game.board = game.board.map((cell, index) => cell && ({
+    type: TILES[(Math.floor(index / SIZE) + (index % SIZE) * 2) % TILES.length].id,
+    frost: false,
+  }));
+  return game;
+}
+
+test('all 365 rounds have a reproducible opening and a winning hint path', () => {
+  equal(LEVELS.length, 365);
+  for (const { id, title } of LEVELS) {
+    let game = createGame(id);
+    const createdPowers = new Set();
+    const triggeredPowers = new Set();
+    let longestCascade = 0;
+    deepEqual(game, createGame(id));
+    if (id === 1) {
+      equal(game.level.surface, 'fabric');
+      deepEqual(game.remaining, { frost: SIZE * SIZE });
+    }
+    while (game.status === 'playing') {
+      const hint = findHint(game.board, game.remaining);
+      ok(hint, `${title} has a suggested move`);
+      const move = playSwap(game, ...hint);
+      equal(move.valid, true);
+      equal(move.game.moves, game.moves - 1);
+      ok(move.game.score > game.score);
+      equal(move.game.board.filter(cell => cell?.frost).length, move.game.remaining.frost ?? 0);
+      for (const index of game.level.holes) equal(move.game.board[index], null);
+      if (move.game.remaining.frost) ok(move.game.status !== 'won');
+      for (const step of move.steps) {
+        longestCascade = Math.max(longestCascade, step.cascade ?? 0);
+        for (const { power } of step.created) createdPowers.add(power);
+        for (const { power } of step.triggered) triggeredPowers.add(power);
+      }
+      game = move.game;
+    }
+    equal(game.status, 'won', title);
+    ok(game.level.moves - game.moves >= 8, `Level ${id} has a substantial path`);
+    ok(game.moves >= 4, `Level ${id} allows mistakes`);
+    if (id === 1) {
+      ok(game.level.moves - game.moves >= 12);
+      ok(longestCascade > 1, 'Lantern Lane introduces a cascade');
+      ok(createdPowers.has('row'), 'Lantern Lane introduces a row beam');
+      ok(triggeredPowers.has('row'), 'Lantern Lane activates the row beam');
+    }
+  }
+});
+
+test('Supernova clears all 49 marked squares without consuming a move', () => {
+  const opening = createGame();
+  const result = useSupernova(opening);
+  equal(result.valid, true);
+  equal(result.swappedBoard, null);
+  equal(result.game.status, 'won');
+  equal(result.game.moves, opening.moves);
+  const [blast, ...cascades] = result.steps;
+  equal(blast.supernova, true);
+  equal(new Set(blast.cleared).size, SIZE * SIZE);
+  deepEqual(blast.frostCleared, blast.cleared);
+  equal(blast.remaining.frost, 0);
+  equal(blast.board.length, SIZE * SIZE);
+  ok(blast.board.every((cell) => cell.type && !cell.frost));
+  ok(cascades.every((step) => !step.supernova));
+  equal(opening.remaining.frost, SIZE * SIZE);
+  equal(useSupernova(result.game).valid, false);
+});
+
+test('shaped boards keep their gaps through swaps, falls, and Supernova', () => {
+  const game = createGame(4);
+  ok(game.level.holes.length > 0);
+  equal(game.board[2], null);
+  equal(playSwap(game, 3, 2).game, game);
+  const result = useSupernova(game);
+  equal(result.game.moves, game.moves);
+  equal(result.steps[0].cleared.length, game.board.filter(Boolean).length);
+  for (const index of game.level.holes) {
+    equal(result.game.board[index], null);
+    ok(result.steps.every(step => !step.cleared.includes(index)
+      && !step.falls.some(fall => fall.from === index || fall.to === index)));
+  }
+});
+
+test('a 2×2 match creates a firecracker that can set off a beam', () => {
+  const game = fixture(4);
+  for (const index of [9, 10, 16, 18]) game.board[index].type = 'rose';
+  game.board[17].type = 'violet';
+  const match = playSwap(game, 18, 17);
+  deepEqual(match.steps[0].created, [{ index: 17, power: 'firecracker' }]);
+  const firecracker = playSwap(match.game, 17, 18);
+  deepEqual(firecracker.steps[0].triggered, [{ index: 18, power: 'firecracker' }]);
+  deepEqual(firecracker.steps[0].cleared.toSorted((a, b) => a - b), [11, 17, 18, 19, 25]);
+  match.game.board[25].power = 'row';
+  const chain = playSwap(match.game, 17, 18);
+  deepEqual(chain.steps[0].triggered, [{ index: 18, power: 'firecracker' }, { index: 25, power: 'row' }]);
+  deepEqual(chain.steps[0].blasts, [
+    { source: 18, targets: [11, 17, 18, 19, 25] },
+    { source: 25, targets: [21, 22, 23, 24, 25, 26, 27] },
+  ]);
+  ok([21, 22, 23, 24, 25, 26, 27].every(index => chain.steps[0].cleared.includes(index)));
+});
+
+test('non-adjacent and nonmatching swaps preserve the turn', () => {
+  const game = fixture();
+  const wrapped = playSwap(game, 6, 7);
+  equal(wrapped.valid, false);
+  equal(wrapped.swappedBoard, null);
+  const unmatched = playSwap(game, 0, 1);
+  equal(unmatched.valid, false);
+  equal(unmatched.game, game);
+  deepEqual(unmatched.steps, []);
+  equal(unmatched.swappedBoard[0].type, game.board[1].type);
+});
+
+const directionalPowerCases = [
+  {
+    name: 'four horizontally creates a beam that clears the destination row',
+    power: 'row',
+    roseTiles: [21, 22, 24, 30],
+    matchSwap: [23, 30],
+    activationOffset: SIZE,
+    cleared: [28, 29, 30, 31, 32, 33, 34],
+  },
+  {
+    name: 'four vertically creates a beam that clears the destination column',
+    power: 'column',
+    roseTiles: [2, 9, 23, 17],
+    matchSwap: [17, 16],
+    activationOffset: 1,
+    cleared: [3, 10, 17, 24, 31, 38, 45],
+  },
+  {
+    name: 'an intersecting match creates a burst that clears a 3×3 square',
+    power: 'burst',
+    roseTiles: [22, 23, 17, 10, 25],
+    matchSwap: [25, 24],
+    activationOffset: 1,
+    cleared: [17, 18, 19, 24, 25, 26, 31, 32, 33],
+  },
+];
+
+for (const { name, power, roseTiles, matchSwap, activationOffset, cleared } of directionalPowerCases) {
+  test(name, () => {
+    const game = fixture();
+    for (const tile of roseTiles) game.board[tile].type = 'rose';
+
+    const match = playSwap(game, ...matchSwap);
+    ok(match.valid);
+    deepEqual(match.steps[0].created.map((special) => special.power), [power]);
+
+    const from = match.game.board.findIndex((cell) => cell.power === power);
+    ok(from >= 0);
+    const destination = from + activationOffset;
+    const activation = playSwap(match.game, from, destination);
+    ok(activation.valid);
+    deepEqual(activation.steps[0].triggered, [{ index: destination, power }]);
+    deepEqual(activation.steps[0].cleared.toSorted((a, b) => a - b), cleared);
+  });
+}
+
+test('five in a line creates a prism that clears the color it swaps with', () => {
+  const game = fixture();
+  for (const index of [21, 22, 24, 25, 30]) game.board[index].type = 'rose';
+  const match = playSwap(game, 23, 30);
+  deepEqual(match.steps[0].created, [{ index: 23, power: 'prism' }]);
+
+  const prism = match.game.board.findIndex((cell) => cell.power === 'prism');
+  const neighbor = prism + 1;
+  const color = match.game.board[neighbor].type;
+  const blast = playSwap(match.game, prism, neighbor);
+  ok(blast.valid);
+  for (const [index, cell] of blast.swappedBoard.entries()) {
+    if (cell.type === color) ok(blast.steps[0].cleared.includes(index));
+  }
+});
+
+test('a blast triggers powers it hits and clears frost from board slots', () => {
+  const game = fixture();
+  game.board[0] = { ...game.board[0], power: 'row', frost: true };
+  game.board[9] = { ...game.board[9], power: 'burst' };
+  game.board[17] = { ...game.board[17], frost: true };
+
+  const move = playSwap(game, 0, 7);
+  ok(move.valid);
+  equal(move.swappedBoard[0].frost, true);
+  equal(move.swappedBoard[7].frost, false);
+  deepEqual(move.steps[0].triggered, [{ index: 7, power: 'row' }, { index: 9, power: 'burst' }]);
+  deepEqual(move.steps[0].frostCleared, [17]);
+  equal(move.steps[0].board[0].frost, true);
+  equal(move.steps[0].board[17].frost, false);
+  equal(move.steps[0].remaining.frost, 1);
+});
+
+test('a stalled board is reshuffled without moving the remaining frost', () => {
+  const opening = createGame(1, 194);
+  let game = { ...opening, remaining: { ...opening.remaining, rose: 1000 } };
+  let shuffle;
+  let previous;
+  while (game.status === 'playing' && !shuffle) {
+    const move = playSwap(game, ...findHint(game.board, game.remaining));
+    [previous, shuffle] = move.steps.at(-1).shuffled ? move.steps.slice(-2) : [];
+    game = move.game;
+  }
+
+  ok(shuffle);
+  ok(previous.board.some((cell) => cell.frost));
+  deepEqual(shuffle.board.map((cell) => cell.frost), previous.board.map((cell) => cell.frost));
+  equal(shuffle.score, previous.score);
+  ok(findHint(shuffle.board, game.remaining));
+});

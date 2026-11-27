@@ -1,0 +1,197 @@
+const FLOOR = .0001;
+const NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+let context;
+let mix;
+let texture;
+let resuming;
+
+export function unlockAudio() {
+  const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+  if (!AudioContext) return;
+
+  try {
+    if (!context || context.state === 'closed') {
+      const audio = new AudioContext();
+      const compressor = audio.createDynamicsCompressor();
+      compressor.threshold.value = -16;
+      compressor.knee.value = 15;
+      compressor.ratio.value = 5;
+      compressor.attack.value = .004;
+      compressor.release.value = .14;
+      const output = audio.createGain();
+      output.gain.value = .8;
+      compressor.connect(output);
+      output.connect(audio.destination);
+
+      const noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .48), audio.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+
+      context = audio;
+      mix = compressor;
+      texture = noise;
+      resuming = null;
+    }
+
+    if (context.state !== 'running' && !resuming) {
+      const pending = context.resume().catch(() => {});
+      resuming = pending;
+      void pending.then(() => {
+        if (resuming === pending) resuming = null;
+      });
+    }
+  } catch {
+    // The browser may prevent access to an audio output.
+  }
+}
+
+function envelope(start, duration, amount, attack) {
+  const node = context.createGain();
+  node.gain.setValueAtTime(FLOOR, start);
+  node.gain.exponentialRampToValueAtTime(amount, start + attack);
+  node.gain.exponentialRampToValueAtTime(FLOOR, start + duration);
+  node.connect(mix);
+  return node;
+}
+
+function tone(frequency, start, duration, amount, options = {}) {
+  const { wave = 'sine', end = frequency, attack = .008 } = options;
+  const oscillator = context.createOscillator();
+  oscillator.type = wave;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  oscillator.frequency.exponentialRampToValueAtTime(end, start + duration);
+  oscillator.connect(envelope(start, duration, amount, attack));
+  oscillator.start(start);
+  oscillator.stop(start + duration + .01);
+}
+
+function rush(start, duration, amount, from, to, { type = 'bandpass', width = .65 } = {}) {
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  source.buffer = texture;
+  filter.type = type;
+  filter.Q.value = width;
+  filter.frequency.setValueAtTime(from, start);
+  filter.frequency.exponentialRampToValueAtTime(to, start + duration);
+  source.connect(filter);
+  filter.connect(envelope(start, duration, amount, .006));
+  const offset = Math.random() * (texture.duration - duration);
+  source.start(start, offset, duration);
+}
+
+function sparkle(notes, start, { spacing = .042, amount = .073, length = .18 } = {}) {
+  notes.forEach((frequency, index) => {
+    const time = start + index * spacing;
+    tone(frequency, time, length, amount / (1 + index * .12), { wave: 'triangle' });
+    tone(frequency * 2.01, time, length * .48, amount * .19);
+  });
+}
+
+function gemMatch(start, cascade, cleared) {
+  const pitch = 2 ** (Math.min(7, Math.max(0, cascade - 1)) / 12);
+  const notes = NOTES.slice(0, cleared >= 5 ? 4 : 3).map(frequency => frequency * pitch);
+  tone(310 * pitch, start, .066, .107, { end: 185 * pitch });
+  sparkle(notes, start + .018, { spacing: .033, amount: .087, length: .145 });
+}
+
+function gemDrop(start, cascade, cleared) {
+  const big = cleared >= 8 || cascade >= 3;
+  const pitch = 2 ** (Math.min(5, cascade - 1) / 12);
+  tone(big ? 180 : 225, start, .21, big ? .19 : .13, { wave: 'triangle', end: 62 });
+  rush(start, .135, big ? .16 : .09, 1550, 530);
+  sparkle(NOTES.slice(big ? 0 : 2, 5).map(frequency => frequency * pitch), start + .017, {
+    spacing: .032, amount: big ? .106 : .074, length: .20,
+  });
+}
+
+function powerBlast(start, power) {
+  if (power === 'row' || power === 'column') {
+    const isRow = power === 'row';
+    const [low, high] = [690, 3480];
+    rush(start, .218, .21, isRow ? low : high, isRow ? high : low);
+    tone(isRow ? 250 : 480, start, .19, .14, { wave: 'triangle', end: isRow ? 520 : 145 });
+    sparkle(isRow ? [659.25, 987.77, 1318.51] : [1174.66, 880, 659.25], start + .043, {
+      spacing: .035, amount: .081,
+    });
+  } else if (power === 'prism') {
+    rush(start, .28, .14, 1200, 5850);
+    tone(263, start, .24, .13, { wave: 'triangle', end: 1046.5 });
+    sparkle(NOTES, start + .032, { spacing: .035, amount: .115, length: .23 });
+  } else if (power === 'firecracker') {
+    rush(start, .094, .22, 4600, 830);
+    tone(410, start, .085, .16, { wave: 'triangle', end: 113 });
+    tone(320, start + .062, .09, .10, { wave: 'triangle', end: 109 });
+    sparkle([783.99, 1174.66], start + .05, { spacing: .038, amount: .083, length: .14 });
+  } else {
+    tone(169, start, .32, .25, { wave: 'triangle', end: 43 });
+    rush(start, .26, .27, 4050, 370, { type: 'lowpass' });
+    rush(start + .058, .105, .12, 4600, 1620);
+    sparkle([587.33, 880, 1174.66], start + .05, { amount: .079 });
+  }
+}
+
+function schedule(event, detail) {
+  if (context?.state !== 'running') return;
+  const start = context.currentTime + .009;
+  const { cascade = 1, cleared = 3, powers = [], strong = false } = typeof detail === 'number' ? { cascade: detail } : detail;
+
+  switch (event) {
+    case 'swap':
+      rush(start, .077, .10, 1200, 3100);
+      tone(463, start + .014, .091, .075, { end: 704 });
+      break;
+    case 'invalid':
+      tone(244, start, .116, .07, { wave: 'triangle', end: 125 });
+      break;
+    case 'match':
+      gemMatch(start, cascade, cleared);
+      break;
+    case 'drop':
+      gemDrop(start, cascade, cleared);
+      break;
+    case 'charge':
+      rush(start, strong ? .19 : .095, strong ? .20 : .12, 817, 4070, { width: 1.8 });
+      tone(184, start, strong ? .19 : .10, strong ? .13 : .085, { wave: 'triangle', end: 640 });
+      break;
+    case 'blast': {
+      const distinctPowers = [...new Set(powers.length ? powers : ['burst'])].slice(0, 3);
+      distinctPowers.forEach((power, index) => powerBlast(start + index * .038, power));
+      if (strong) {
+        tone(111, start, .36, .29, { wave: 'triangle', end: 42 });
+        rush(start + .051, .094, .18, 5860, 2250);
+        rush(start + .116, .16, .12, 3800, 1350);
+        sparkle([783.99, 1046.5, 1567.98], start + .155, { spacing: .038, amount: .095 });
+      }
+      break;
+    }
+    case 'create':
+      sparkle(powers.includes('prism') ? NOTES.slice(2) : [659.25, 880, 1174.66], start, {
+        spacing: .054, amount: .112, length: .19,
+      });
+      break;
+    case 'win':
+      tone(261.63, start, .36, .137, { wave: 'triangle' });
+      sparkle(NOTES, start, { spacing: .062, amount: .135, length: .27 });
+      tone(783.99, start + .30, .32, .065, { wave: 'triangle' });
+      break;
+    case 'lose':
+      sparkle([392, 329.63, 261.63], start, { spacing: .09, amount: .081, length: .25 });
+      break;
+    case 'purchase':
+      sparkle([783.99, 987.77, 1318.51], start, { spacing: .047, amount: .117, length: .23 });
+      break;
+  }
+}
+
+export function playSound(event, detail = 1) {
+  if (context?.state === 'running') {
+    schedule(event, detail);
+    return;
+  }
+  if (resuming) {
+    const requestedAt = performance.now();
+    void resuming.then(() => {
+      if (performance.now() - requestedAt < 180) schedule(event, detail);
+    });
+  }
+}

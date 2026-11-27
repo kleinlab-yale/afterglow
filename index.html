@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#241726">
+  <meta name="description" content="Play match-3 puzzles and build Mei's wardrobe, from Beijing’s lantern-lit hutongs to the Connecticut Gold Coast.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Afterglow · Match &amp; Style">
+  <meta property="og:description" content="Match lanterns, set off firecrackers, and help Mei build a wardrobe one piece at a time.">
+  <meta property="og:url" content="https://kleinlab-yale.github.io/afterglow/">
+  <meta property="og:image" content="https://kleinlab-yale.github.io/afterglow/assets/afterglow-share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mei in a Beijing hutong watching matched lanterns burst into sparks and lightning.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Afterglow · Match &amp; Style">
+  <meta name="twitter:description" content="Match lanterns, set off firecrackers, and help Mei build a wardrobe one piece at a time.">
+  <meta name="twitter:image" content="https://kleinlab-yale.github.io/afterglow/assets/afterglow-share.jpg">
+  <link rel="canonical" href="https://kleinlab-yale.github.io/afterglow/">
+  <title>Afterglow — Match 3 &amp; Style</title>
+  <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body class="view-play" data-chapter="beijing">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" aria-label="Afterglow">
+        <span class="brand-mark" aria-hidden="true">✦</span><span>afterglow<span class="brand-period">.</span></span>
+      </div>
+      <nav class="nav" id="world-nav" aria-label="Between rounds" hidden>
+        <button type="button" data-view="wardrobe" aria-current="page"><span data-icon="hanger"></span> Wardrobe</button>
+        <button type="button" data-view="journey"><span data-icon="map"></span> Journey</button>
+      </nav>
+      <div class="topbar-actions">
+        <div class="wallet" id="wallet" title="Style Coins" hidden><span class="coin" aria-hidden="true">✦</span><span id="wallet-count">0</span><span class="sr-only">Style Coins</span></div>
+        <button type="button" class="lives-button" id="lives-button" aria-label="5 lives">
+          <span class="heart-icon" aria-hidden="true">♥</span><strong id="lives-count">5</strong><span class="life-clock" id="lives-clock" hidden></span>
+        </button>
+        <button type="button" class="icon-button sound-button" id="sound-toggle" aria-label="Mute sound" title="Mute sound"><span data-icon="sound"></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <section id="play-view" aria-labelledby="level-title">
+      <div class="puzzle-layout">
+        <div class="puzzle-brief">
+          <div class="page-intro play-intro">
+            <p class="eyebrow trail"><span id="level-number">Level 1</span><span class="trail-divider"></span><span id="level-location">Beijing hutong</span></p>
+            <h1 id="level-title" tabindex="-1">Lantern Lane</h1>
+          </div>
+          <div class="puzzle-hud">
+            <div class="hud-moves"><span class="hud-label">Moves</span><strong id="moves-count">—</strong></div>
+            <div class="hud-goals"><span class="hud-label" id="goals-label">Clear the board</span><div class="goals" id="goals"></div></div>
+            <div class="hud-score"><span class="hud-label">Score</span><strong id="score-count">0</strong></div>
+          </div>
+          <p class="puzzle-objective" id="puzzle-objective">Clear the stitched cloth beneath every piece.</p>
+        </div>
+        <section class="puzzle-panel" aria-label="Match-three puzzle">
+          <div class="puzzle-stage" id="puzzle-stage">
+            <div class="board" id="board" role="group" aria-label="7 by 7 puzzle board"></div>
+            <div class="board-effects" id="board-effects" aria-hidden="true"></div>
+            <div class="combo-callout" id="combo-callout" aria-hidden="true"></div>
+          </div>
+        </section>
+        <div class="puzzle-footer">
+          <div class="puzzle-controls">
+            <button type="button" class="supernova-button" id="supernova-button" aria-label="Supernova, 0 available" title="Supernova">
+              <span class="supernova-icon" aria-hidden="true">✷</span><span class="control-word">Supernova</span><strong id="supernova-count">0</strong>
+            </button>
+            <button type="button" class="button button-quiet" id="hint-button" title="Show a hint"><span data-icon="bulb"></span><span class="control-word">Hint</span></button>
+            <button type="button" class="icon-button restart-button" id="restart-button" aria-label="Restart level" title="Restart level"><span data-icon="restart"></span><span class="control-word">Restart</span></button>
+            <button type="button" class="icon-button rules-button" id="help-button" aria-label="How to play and power pieces" title="How to play"><span data-icon="help"></span><span class="control-word">Rules</span></button>
+          </div>
+          <div class="puzzle-help"><p id="game-message" role="status">Drag a piece to its neighbor.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="wardrobe-view" aria-labelledby="wardrobe-title" hidden>
+      <div class="page-intro">
+        <div>
+          <p class="eyebrow trail"><span class="location-pin" data-icon="hanger"></span><span id="wardrobe-chapter"></span><span class="trail-divider"></span><span id="wardrobe-chapter-progress"></span></p>
+          <h1 id="wardrobe-title" tabindex="-1">Mei’s Wardrobe</h1>
+          <p class="page-description" id="wardrobe-milestone"></p>
+        </div>
+        <button type="button" class="button button-primary" id="wardrobe-return" data-action="return-play"><span data-icon="puzzle"></span> Play next level</button>
+      </div>
+      <div class="wardrobe-layout">
+        <div id="wardrobe-portrait"></div>
+        <div class="wardrobe-items">
+          <div class="filter-bar" role="group" aria-label="Filter items">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="look" aria-pressed="false">Outfits</button>
+            <button type="button" data-filter="shoes" aria-pressed="false">Shoes</button>
+            <button type="button" data-filter="bag" aria-pressed="false">Bags</button>
+            <button type="button" data-filter="jewelry" aria-pressed="false">Jewelry</button>
+            <button type="button" data-filter="lifestyle" aria-pressed="false">Rides &amp; spaces</button>
+          </div>
+          <div class="shop-grid" id="shop-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="journey-view" aria-labelledby="journey-title" hidden>
+      <div class="page-intro">
+        <div>
+          <p class="eyebrow trail"><span class="location-pin" data-icon="map"></span><span id="journey-progress">0 of 365 levels cleared</span></p>
+          <h1 id="journey-title" tabindex="-1">Mei’s Journey</h1>
+          <p class="page-description">Choose a chapter to revisit cleared levels.</p>
+        </div>
+        <button type="button" class="button button-primary" id="journey-return" data-action="return-play"><span data-icon="puzzle"></span> Play next level</button>
+      </div>
+      <div class="journey-grid" id="journey-grid"></div>
+      <div id="journey-chapter"></div>
+    </section>
+
+    <footer class="page-footer" id="world-footer" hidden><span>Afterglow <span class="footer-dot">·</span> Playable prototype</span></footer>
+  </main>
+
+  <dialog class="modal" id="game-dialog" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

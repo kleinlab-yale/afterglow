@@ -1,0 +1,9 @@
+{
+  "name": "afterglow-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}
