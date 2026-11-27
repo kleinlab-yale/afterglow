@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./styles.css?v=18">
   <script type="module">
-    import('./src/app.js?v=18').catch(error => {
+    import('./src/app.js?v=20').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -104,8 +104,11 @@
             <button type="button" class="button play-wardrobe-button" id="play-wardrobe" data-view="wardrobe" aria-controls="wardrobe-view" disabled>
               <span data-icon="hanger"></span> Wardrobe &amp; Shop
             </button>
-            <button type="button" class="button play-wardrobe-button ride-launch" id="bicycle-button" data-action="bicycle-start" aria-controls="bicycle-view" hidden>
+            <button type="button" class="button play-wardrobe-button ride-launch" id="bicycle-button" data-action="activity-start" data-activity="bicycle" aria-controls="bicycle-view" hidden>
               <span data-icon="bicycle"></span> <span>Bicycle Run <small id="bicycle-clock" hidden></small></span>
+            </button>
+            <button type="button" class="button play-wardrobe-button ride-launch" id="wok-button" data-action="activity-start" data-activity="wok" aria-controls="wok-view" hidden>
+              <span data-icon="wok"></span> <span>Wok Rush <small id="wok-clock" hidden></small></span>
             </button>
           </div>
           <button type="button" class="button button-quiet install-button" id="install-button" aria-label="Add to Home Screen" hidden>
@@ -177,6 +180,66 @@
       <p id="ride-status" role="status"></p>
       <button type="button" id="ride-action" class="ride-action">Start ride</button>
       <p class="ride-attempt-note">One attempt every 2 hours on this level.</p>
+    </div>
+  </section>
+
+  <section class="wok-view" id="wok-view" aria-label="Wok Rush" hidden>
+    <div class="wok-layout">
+      <header class="wok-hud">
+        <button type="button" class="ride-exit" id="wok-exit" aria-label="Return to puzzle">‹ <span>Puzzle</span></button>
+        <span id="wok-customer-count"></span>
+        <strong id="wok-score"></strong>
+      </header>
+      <div class="wok-floor">
+        <span class="wok-guest wok-preview-guest" id="wok-preview-guest" aria-hidden="true"></span>
+        <div class="wok-service">
+          <div class="wok-order" aria-label="Current order">
+            <span class="wok-guest" id="wok-guest" aria-hidden="true"></span>
+            <div class="wok-order-details">
+              <h2 id="wok-order-name"></h2>
+              <div class="wok-order-list" id="wok-order-list"></div>
+              <strong class="wok-restriction" id="wok-restriction" hidden>No chili</strong>
+              <p class="wok-egg-tip" id="wok-egg-tip" hidden></p>
+              <progress id="wok-patience" max="1" value="1" aria-label="Customer patience"></progress>
+            </div>
+          </div>
+          <div class="wok-queue" id="wok-queue" aria-label="Waiting customer" hidden>
+            <span class="wok-guest" id="wok-queue-guest" aria-hidden="true"></span>
+            <div class="wok-next-order">
+              <span>Up next</span>
+              <div class="wok-order-list" id="wok-queue-list"></div>
+              <strong class="wok-restriction" id="wok-queue-restriction" hidden>No chili</strong>
+              <progress id="wok-queue-patience" max="1" value="1" aria-label="Waiting customer patience"></progress>
+            </div>
+          </div>
+        </div>
+        <div class="wok-station" id="wok-station-focus" tabindex="-1" aria-label="Cooking station. Press 1 through 8 to add ingredients and Enter to serve.">
+          <div class="wok-cookware">
+            <img class="wok-pan" src="./assets/wok-pan.png" alt="" loading="lazy" decoding="async">
+            <div class="wok-steam" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="wok-dish" id="wok-dish" aria-hidden="true"></div>
+          </div>
+          <div class="wok-cooking">
+            <p id="wok-feedback" role="status"></p>
+            <div class="wok-heat-status">
+              <p id="wok-heat" aria-live="polite">Wok empty</p>
+              <p id="wok-egg-heat" aria-live="polite" hidden></p>
+            </div>
+            <div class="wok-actions">
+              <button type="button" id="wok-clear">Clear wok</button>
+              <button type="button" id="wok-serve" aria-disabled="true">Serve</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="wok-tray" id="wok-tray" role="group" aria-label="Ingredients"></div>
+    </div>
+    <div class="wok-overlay">
+      <p class="ride-location">Modern Beijing</p>
+      <h1 id="wok-result">Wok Rush</h1>
+      <p id="wok-instructions" role="status"></p>
+      <button type="button" id="wok-action" class="ride-action">Start shift</button>
+      <p class="wok-attempt-note">One shift every 2 hours on this level.</p>
     </div>
   </section>
 

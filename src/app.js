@@ -1,6 +1,7 @@
 import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
 import { createBicycleRun } from './bicycle-run.js?v=5';
-import { bicycleAttemptSeconds, claimBicycleAttempt } from './bicycle-attempts.js?v=1';
+import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js?v=2';
+import { createWokRush } from './wok-rush.js?v=2';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
@@ -8,8 +9,8 @@ import {
 } from './progression.js?v=9';
 import { avatarMarkup } from './avatar.js?v=3';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
-import { unlockAudio, releaseAudio, playSound } from './audio.js?v=4';
-import { icon } from './icons.js?v=3';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=6';
+import { icon } from './icons.js?v=4';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
 import {
@@ -173,18 +174,21 @@ function renderResources() {
   if (retry) retry.disabled = lives === 0;
   const summary = dialog.querySelector('[data-life-summary]');
   if (summary) summary.textContent = lives ? `${lives} of ${MAX_LIVES} lives left.` : 'The next round opens when a life refills.';
-  renderBicycleControl();
+  renderActivityControls();
 }
 
-function renderBicycleControl() {
-  const button = byId('bicycle-button');
-  if (button.hidden || !game) return;
-  const seconds = bicycleAttemptSeconds(game.level.id);
-  const clock = byId('bicycle-clock');
-  clock.hidden = !seconds;
-  if (seconds) clock.textContent = clockText(seconds);
-  button.disabled = busy || seconds > 0;
-  button.title = seconds ? `Next ride in ${clock.textContent}` : 'One attempt every two hours for this level';
+function renderActivityControls() {
+  const chapter = game && chapterForLevel(game.level.id);
+  for (const [id, activity] of sideGames) {
+    const { button, clock, availability } = activity;
+    button.hidden = chapter?.id !== activity.chapter.id;
+    if (button.hidden) continue;
+    const seconds = activityAttemptSeconds(id, game.level.id);
+    clock.hidden = !seconds;
+    if (seconds) clock.textContent = clockText(seconds);
+    button.disabled = busy || seconds > 0;
+    button.title = seconds ? `Next ${availability} in ${clock.textContent}` : 'One attempt every two hours for this level';
+  }
 }
 
 function updateResources(next) {
@@ -316,7 +320,6 @@ function startLevel(level, focus = true, cached) {
     ? `${game.level.shape}-shaped board, ${game.board.filter(Boolean).length} playable positions`
     : '7 by 7 puzzle board');
   const chapter = chapterForLevel(level);
-  byId('bicycle-button').hidden = chapter.id !== CHAPTERS[0].id;
   document.body.dataset.chapter = chapter.art;
   document.body.dataset.district = chapter.id;
   byId('level-number').textContent = `Level ${level}`;
@@ -348,7 +351,7 @@ function updateControls() {
   byId('supernova-button').disabled = busy || finished || !resources.supernovas;
   byId('firecracker-button').disabled = busy || finished || !resources.firecrackers;
   byId('play-wardrobe').disabled = busy || (finished && !betweenRounds);
-  renderBicycleControl();
+  renderActivityControls();
   board.setAttribute('aria-busy', busy);
   stage.querySelector('.finish-panel')?.remove();
   if (finished && !busy && !dialog.open) {
@@ -686,33 +689,41 @@ function showLives(level) {
       : '<button type="button" class="button button-primary" data-action="close">Got it</button>'}</div>`);
 }
 
-const rideView = byId('bicycle-view');
 const puzzleSurfaces = [byId('main'), document.querySelector('.topbar')];
-const bicycle = createBicycleRun(rideView, {
-  sound,
-  async onStart(level) {
-    const allowed = await claimBicycleAttempt(level);
-    renderBicycleControl();
-    return allowed;
-  },
-  onWin() {
-    updateResources({ ...resources, firecrackers: resources.firecrackers + 1 });
-  },
-  onExit() {
-    for (const surface of puzzleSurfaces) surface.inert = false;
-    document.body.classList.remove('view-ride');
-    const button = byId('bicycle-button');
-    (button.disabled ? byId('level-title') : button).focus({ preventScroll: true });
-  },
-});
+const sideGames = new Map([
+  ['bicycle', { chapter: CHAPTERS[0], availability: 'ride', create: createBicycleRun, screen: 'bicycle-view' }],
+  ['wok', { chapter: CHAPTERS[1], availability: 'shift', create: createWokRush, screen: 'wok-view' }],
+].filter(([, activity]) => byId(activity.screen)));
+for (const [id, activity] of sideGames) {
+  activity.button = byId(id + '-button');
+  activity.clock = byId(id + '-clock');
+  activity.game = activity.create(byId(activity.screen), {
+    sound,
+    async onStart(level) {
+      const allowed = await claimActivityAttempt(id, level);
+      renderActivityControls();
+      return allowed;
+    },
+    onWin() {
+      updateResources({ ...resources, firecrackers: resources.firecrackers + 1 });
+    },
+    onExit() {
+      for (const surface of puzzleSurfaces) surface.inert = false;
+      document.body.classList.remove('view-ride');
+      const button = activity.button;
+      (button.disabled ? byId('level-title') : button).focus({ preventScroll: true });
+    },
+  });
+}
 
-function openBicycleRun() {
-  if (!game || busy || view !== 'play' || byId('bicycle-button').hidden || bicycleAttemptSeconds(game.level.id)) return;
+function openActivity(id) {
+  const activity = sideGames.get(id);
+  if (!activity || !game || busy || view !== 'play' || activity.button.hidden || activityAttemptSeconds(id, game.level.id)) return;
   cancelBooster();
   gestures.cancel();
   for (const surface of puzzleSurfaces) surface.inert = true;
   document.body.classList.add('view-ride');
-  bicycle.open(game.level.id);
+  activity.game.open(game.level.id);
 }
 
 function cancelBooster() {
@@ -1326,8 +1337,11 @@ document.addEventListener('click', event => {
       }
       break;
     }
-    case 'bicycle-start':
-      openBicycleRun();
+    case 'bicycle-start': // Cached versions of the puzzle page use the original action.
+      openActivity('bicycle');
+      break;
+    case 'activity-start':
+      openActivity(button.dataset.activity);
       break;
     case 'next':
       if (!betweenRounds) break;

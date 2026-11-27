@@ -243,6 +243,38 @@ function schedule(event, detail) {
     case 'bicycle-finish':
       sparkle([659.25, 783.99, 1046.5, 1318.51], start, { spacing: .065, amount: .091, length: .23 });
       break;
+    case 'wok-start':
+      tone(1340, start, .26, .068, { attack: .003 });
+      tone(1995, start, .145, .022, { attack: .003 });
+      break;
+    case 'wok-toss':
+      rush(start, .095, .091, 860, 2250);
+      rush(start + .069, .22, .103, 1940, 3260, { width: .72 });
+      tone(197, start + .035, .08, .035, { end: 115 });
+      break;
+    case 'wok-egg-crack':
+      rush(start, .033, .12, 3300, 1780, { width: 1.2 });
+      rush(start + .058, .041, .09, 2900, 1620, { width: 1.15 });
+      rush(start + .107, .23, .089, 1610, 3100, { width: .7 });
+      break;
+    case 'wok-sizzle':
+      rush(start, .29, .043, 2970, 2250, { width: .53 });
+      rush(start + .096, .085, .025, 4310, 2910);
+      break;
+    case 'wok-ready':
+      rush(start, .17, .093, 1900, 4150);
+      sparkle([783.99, 1046.5], start + .061, { spacing: .044, amount: .047, length: .13 });
+      break;
+    case 'wok-burn':
+      rush(start, .27, .093, 4100, 720, { width: .68 });
+      break;
+    case 'wok-served':
+      tone(385, start, .11, .042, { wave: 'triangle', end: 160 });
+      sparkle([987.77, 1318.51], start + .035, { spacing: .049, amount: .067, length: .15 });
+      break;
+    case 'wok-miss':
+      tone(285, start, .139, .057, { wave: 'triangle', end: 139 });
+      break;
   }
 }
 

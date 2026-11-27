@@ -1438,3 +1438,351 @@ h1 {
   .booster-art { width: clamp(29px, 4.2vw, 47px); height: clamp(29px, 4.2vw, 47px); }
   .booster-star { font-size: clamp(25px, 4vw, 38px); }
 }
+
+.wok-view {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff4df;
+  background: #2e2028 url('./assets/wok-food-hall.jpg') center / cover no-repeat;
+}
+.wok-view::before, .wok-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wok-view::before {
+  z-index: -1;
+  background: linear-gradient(180deg, #1d101cc4, transparent 25%, #23131c12 48%, #1f1019c7 90%, #190f17);
+}
+.wok-view:not([data-phase="service"], [data-phase="feedback"])::after {
+  z-index: 2;
+  background: radial-gradient(ellipse at 50% 40%, #20111de8, #1a101b47 70%, transparent);
+}
+.wok-layout {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  width: min(100%, 1350px);
+  margin-inline: auto;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.wok-hud {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 9px;
+  font-size: clamp(10px, 2.5vw, 14px);
+  text-shadow: 0 2px 7px #1c0b1f;
+}
+.wok-hud .ride-exit { justify-self: start; }
+#wok-customer-count { font-weight: 760; }
+#wok-score { justify-self: end; color: #ffda92; white-space: nowrap; }
+.wok-view:not([data-phase="service"], [data-phase="feedback"]) :is(#wok-customer-count, #wok-score, .wok-service, .wok-tray, .wok-cooking) {
+  visibility: hidden;
+}
+.wok-view:is([data-phase="service"], [data-phase="feedback"]) .wok-preview-guest { display: none; }
+.wok-floor {
+  position: relative;
+  min-height: 0;
+}
+.wok-service { position: absolute; inset: 0 0 auto; }
+.wok-order {
+  position: absolute;
+  top: clamp(8px, 2.3dvh, 24px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: min(100%, 650px);
+  transform: translateX(-50%);
+}
+.wok-guest {
+  display: block;
+  flex: none;
+  width: clamp(91px, 21vw, 203px);
+  aspect-ratio: 1;
+  background-image: url('./assets/wok-guests.png');
+  background-repeat: no-repeat;
+  background-size: 200% 200%;
+  mask-image: linear-gradient(#000 86%, transparent 100%);
+  filter: drop-shadow(0 3px 10px #1a0e19a1);
+}
+.wok-guest[data-guest="1"] { background-position: 100% 0; }
+.wok-guest[data-guest="2"] { background-position: 0 100%; }
+.wok-guest[data-guest="3"] { background-position: 100% 100%; }
+.wok-preview-guest { position: absolute; top: 8%; left: 14%; }
+.wok-order-details {
+  z-index: 1;
+  min-width: 0;
+  margin-inline-start: -11px;
+  padding: 10px clamp(10px, 2.5vw, 23px) 9px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #44272bf3, #2f1b25f0);
+  box-shadow: 0 9px 23px #23131a58, inset 0 1px 0 #f9c08d45;
+}
+.wok-order h2 {
+  margin: 0 0 5px;
+  font-size: clamp(16px, 3.8vw, 29px);
+  color: #fff0d2;
+  line-height: 1.03;
+  letter-spacing: -.035em;
+}
+.wok-order-list { display: flex; align-items: start; flex-wrap: wrap; gap: 3px 8px; }
+.wok-order-ingredient { display: grid; justify-items: center; min-width: 30px; font-size: 9px; line-height: 1; font-weight: 780; color: #ffe9cc; }
+.wok-order-ingredient .wok-ingredient-art { width: clamp(30px, 6vw, 55px); }
+.wok-restriction { display: block; margin-top: 6px; font-size: 10px; color: #ffb789; }
+.wok-egg-tip { margin: 5px 0 0; color: #ffe4b2; font-size: 10px; line-height: 1.2; }
+.wok-view progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 9px;
+  border: 0;
+  appearance: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fbd6ac32;
+  color: #ffbd77;
+}
+.wok-view progress::-webkit-progress-bar { background: #fbd6ac32; }
+.wok-view progress::-webkit-progress-value { background: #ffbd77; border-radius: 12px; }
+.wok-view progress::-moz-progress-bar { background: #ffbd77; border-radius: 12px; }
+.wok-queue {
+  position: absolute;
+  top: clamp(4px, 1.8dvh, 15px);
+  right: 1%;
+  display: flex;
+  align-items: center;
+  max-width: 28%;
+  gap: 2px;
+  padding: 4px 8px 5px 0;
+  border-radius: 12px;
+  background: #291b24e0;
+}
+.wok-queue .wok-guest { width: clamp(33px, 7vw, 65px); }
+.wok-next-order > span { color: #fbd9aa; font-size: 10px; font-weight: 820; }
+.wok-queue .wok-order-list { gap: 0 2px; }
+.wok-queue .wok-order-ingredient { min-width: 0; }
+.wok-queue .wok-order-ingredient .wok-ingredient-art { width: clamp(15px, 2.2vw, 27px); }
+.wok-queue .wok-order-ingredient > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wok-queue progress { margin-top: 3px; height: 2px; }
+.wok-queue .wok-restriction { margin-top: 3px; font-size: 9px; }
+.wok-station {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(76vw, 470px);
+  transform: translateX(-50%);
+  text-align: center;
+  outline: none;
+}
+.wok-cookware { position: relative; aspect-ratio: 1.75; }
+.wok-pan { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 14px #190c16bb); }
+.wok-dish {
+  position: absolute;
+  inset: 20% 23% 45%;
+}
+.wok-in-pan {
+  width: 39%;
+  position: absolute;
+  filter: drop-shadow(1px 4px 4px #130b11d9);
+}
+.wok-pan-egg {
+  z-index: 1;
+  top: 61%;
+  left: 77%;
+  width: 41%;
+  transform: translate(-50%, -50%) rotate(8deg);
+}
+.wok-station:not([data-egg="none"]) .wok-in-pan:not(.wok-pan-egg) { margin-inline-start: -8%; }
+.wok-station[data-heat="burned"] .wok-in-pan { filter: saturate(.3) brightness(.45) drop-shadow(1px 4px 4px #130b11); }
+.wok-ingredient-art {
+  display: block;
+  aspect-ratio: 1;
+  background-image: url('./assets/wok-ingredients.png');
+  background-repeat: no-repeat;
+  background-size: 400% 200%;
+  pointer-events: none;
+}
+.wok-ingredient-art[data-food="tofu"] { background-position: 33.333% 0; }
+.wok-ingredient-art[data-food="bokchoy"] { background-position: 66.667% 0; }
+.wok-ingredient-art[data-food="pepper"] { background-position: 100% 0; }
+.wok-ingredient-art[data-food="mushroom"] { background-position: 0 100%; }
+.wok-ingredient-art[data-food="scallion"] { background-position: 33.333% 100%; }
+.wok-ingredient-art[data-food="ginger"] { background-position: 66.667% 100%; }
+.wok-ingredient-art[data-food="chili"] { background-position: 100% 100%; }
+.wok-ingredient-art[data-food="egg"] { background-image: url('./assets/wok-eggs.png'); background-size: 300% 200%; }
+.wok-ingredient-art[data-egg-art="unset"] { background-position: 50% 0; }
+.wok-ingredient-art[data-egg-art="runny"] { background-position: 100% 0; }
+.wok-ingredient-art[data-egg-art="firm"] { background-position: 0 100%; }
+.wok-ingredient-art[data-egg-art="overcooked"] { background-position: 50% 100%; }
+.wok-steam {
+  position: absolute;
+  z-index: 1;
+  inset: -4% 27% 38%;
+  pointer-events: none;
+}
+.wok-steam i {
+  position: absolute;
+  bottom: 14%;
+  width: 37%;
+  height: 57%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff1d786, #fff1d700 69%);
+  opacity: 0;
+  animation: wok-steam 1.65s linear infinite;
+}
+.wok-steam i:nth-child(2) { left: 31%; animation-delay: -.72s; }
+.wok-steam i:nth-child(3) { left: 59%; animation-delay: -1.14s; }
+.wok-station[data-heat="empty"][data-egg="none"] .wok-steam { visibility: hidden; }
+.wok-station[data-heat="ready"] .wok-steam i { background: radial-gradient(ellipse, #ffeacdb5, #fff1d700 68%); }
+.wok-station[data-heat="burned"] .wok-steam i { background: radial-gradient(ellipse, #7b6977e3, #8a788100 71%); }
+@keyframes wok-steam {
+  0% { transform: translate(5%, 15%) scale(.5); opacity: 0; }
+  40% { opacity: .85; }
+  100% { transform: translate(-12%, -85%) scale(1.7); opacity: 0; }
+}
+.wok-toss {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  width: clamp(36px, 8vw, 67px);
+  filter: drop-shadow(2px 3px 4px #1f102299);
+  transform: translate(-50%, -50%);
+}
+.wok-cooking { position: relative; z-index: 1; margin-top: -10px; text-shadow: 0 1px 5px #180f15; }
+#wok-heat, #wok-feedback { margin: 0; font-size: 12px; font-weight: 840; }
+.wok-heat-status { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+#wok-egg-heat { margin: 0; color: #ffe2b3; font-size: 12px; font-weight: 840; }
+.wok-station:is([data-egg="runny"], [data-egg="firm"]) #wok-egg-heat { color: #f8e7a3; }
+.wok-station[data-egg="overcooked"] #wok-egg-heat { color: #ffb296; }
+#wok-heat { color: #ffe2b3; }
+.wok-station[data-heat="ready"] #wok-heat { color: #dcf5a1; }
+.wok-station[data-heat="burned"] #wok-heat { color: #ffb296; }
+#wok-feedback {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 100%;
+  transform: translateX(-50%);
+  color: #ffcbad;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #2c1924ed;
+}
+#wok-feedback:empty { display: none; }
+#wok-feedback[data-result="good"] { color: #ecffb4; }
+.wok-actions { display: flex; justify-content: center; align-items: center; min-height: 51px; gap: 16px; }
+.wok-actions button { min-height: 44px; font-size: 13px; font-weight: 850; }
+#wok-clear { border: 0; padding: 0 4px; color: #fff2d8; background: none; text-shadow: inherit; }
+#wok-clear:disabled { opacity: .4; }
+#wok-serve {
+  min-width: 108px;
+  border: 0;
+  border-radius: 24px;
+  color: #302026;
+  background: linear-gradient(#ffe1a9,#f4a866);
+  box-shadow: 0 4px 10px #250e15aa;
+}
+.wok-station[data-heat="ready"] #wok-serve { box-shadow: 0 0 18px #ffca713e, 0 4px 10px #250e15aa; }
+#wok-serve[aria-disabled="true"] { opacity: .53; }
+.wok-tray {
+  --wok-pantry-columns: 8;
+  z-index: 1;
+  width: min(100%, 800px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: repeat(var(--wok-pantry-columns), minmax(0, 1fr));
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 0;
+}
+.wok-tray[data-eggs="true"] { --wok-pantry-columns: 9; }
+.wok-stock {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  justify-items: center;
+  gap: 1px;
+  padding: 2px 0 4px;
+  background: none;
+  border: 0;
+  border-radius: 11px;
+  color: #fff0d2;
+  text-shadow: 0 2px 5px #200c15;
+  font-size: clamp(9px, 2.3vw, 12px);
+  font-weight: 840;
+  touch-action: manipulation;
+}
+.wok-stock .wok-ingredient-art {
+  width: min(100%, 67px);
+  border-radius: 50%;
+  background-color: #e5bca72e;
+  box-shadow: 0 4px 6px #1e0d1aa9, inset 0 1px 5px #fadcab43;
+}
+.wok-stock[aria-pressed="true"] { color: #ffce88; }
+.wok-stock[aria-pressed="true"] .wok-ingredient-art {
+  box-shadow: inset 0 0 0 2px #ffc477, 0 0 10px #ffba6747;
+}
+.wok-stock:active .wok-ingredient-art { transform: scale(.93); }
+.wok-overlay {
+  position: absolute;
+  z-index: 3;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88%, 545px);
+  text-align: center;
+  text-shadow: 0 2px 9px #180b16, 0 3px 30px #190b19;
+}
+.wok-overlay h1 {
+  margin: 0;
+  color: #fff0d5;
+  font-size: clamp(42px, 10vw, 88px);
+  line-height: .92;
+  letter-spacing: -.063em;
+}
+#wok-instructions { margin: 14px auto 18px; max-width: 34ch; font-size: clamp(13px, 3.5vw, 17px); font-weight: 680; }
+.wok-attempt-note { display: none; margin: 10px 0 0; font-size: 11px; color: #ffe3b9; }
+.wok-view[data-phase="ready"] .wok-attempt-note { display: block; }
+
+@media (max-width: 630px) and (orientation: portrait) {
+  .wok-tray { --wok-pantry-columns: 4; padding-block: 4px 7px; }
+  .wok-tray[data-eggs="true"] { --wok-pantry-columns: 5; }
+  .wok-stock .wok-ingredient-art { width: min(13vw, 60px); }
+  .wok-order { top: clamp(21px, 5dvh, 40px); }
+  .wok-order-details { max-width: min(74%, 320px); }
+  .wok-order-list { gap: 4px 5px; }
+  .wok-queue { right: 0; top: min(24dvh, 173px); max-width: 57%; }
+  .wok-queue .wok-guest { width: 39px; }
+  .wok-queue .wok-order-ingredient .wok-ingredient-art { width: 22px; }
+}
+@media (min-height: 850px) and (orientation: portrait) {
+  .wok-order { top: clamp(70px, 14dvh, 165px); }
+  .wok-order > .wok-guest { width: clamp(100px, 27vw, 225px); }
+  .wok-queue { top: clamp(12px, 1.8dvh, 22px); }
+  .wok-station { bottom: clamp(12px, 3dvh, 38px); }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .wok-station { left: 73%; width: min(41vw, calc(58dvh * 1.75), 395px); }
+  .wok-order { left: 0; top: 7%; transform: none; justify-content: flex-start; width: 51%; }
+  .wok-guest { width: clamp(78px, 14vw, 142px); }
+  .wok-order h2 { font-size: clamp(15px, 2.8vw, 22px); }
+  .wok-order-ingredient .wok-ingredient-art { width: clamp(27px, 4.5vw, 40px); }
+  .wok-queue { top: clamp(96px, 32dvh, 166px); left: 12%; right: auto; max-width: 37%; }
+  .wok-stock .wok-ingredient-art { width: min(11vw, 51px); }
+  .wok-cooking { margin-top: -6px; }
+  .wok-actions { min-height: 44px; }
+  .wok-overlay { top: 43%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wok-steam i { animation: none; opacity: .56; }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bicycleAttemptSeconds, claimBicycleAttempt } from './bicycle-attempts.js';
+import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js';
 import { hutongRide } from './bicycle-run.js';
 
 test('the hutong ride scales from an unobstructed delivery run to a faster route with obstacles', () => {
@@ -19,14 +19,14 @@ test('the hutong ride scales from an unobstructed delivery run to a faster route
 test('each hutong level gets its own two-hour cooldown starting when the attempt is claimed', async () => {
   const startedAt = 2_000_000;
   const twoHours = 7_200_000;
-  assert.equal(bicycleAttemptSeconds(5, startedAt), 0);
+  assert.equal(activityAttemptSeconds('bicycle', 5, startedAt), 0);
   assert.deepEqual(await Promise.all([
-    claimBicycleAttempt(5, () => startedAt),
-    claimBicycleAttempt(5, () => startedAt),
+    claimActivityAttempt('bicycle', 5, () => startedAt),
+    claimActivityAttempt('bicycle', 5, () => startedAt),
   ]), [true, false]);
-  assert.equal(bicycleAttemptSeconds(5, startedAt), 7200);
-  assert.equal(bicycleAttemptSeconds(5, startedAt + twoHours - 1), 1);
-  assert.equal(bicycleAttemptSeconds(6, startedAt), 0);
-  assert.equal(await claimBicycleAttempt(26, () => startedAt), false);
-  assert.equal(await claimBicycleAttempt(5, () => startedAt + twoHours), true);
+  assert.equal(activityAttemptSeconds('bicycle', 5, startedAt), 7200);
+  assert.equal(activityAttemptSeconds('bicycle', 5, startedAt + twoHours - 1), 1);
+  assert.equal(activityAttemptSeconds('bicycle', 6, startedAt), 0);
+  assert.equal(await claimActivityAttempt('bicycle', 26, () => startedAt), false);
+  assert.equal(await claimActivityAttempt('bicycle', 5, () => startedAt + twoHours), true);
 });

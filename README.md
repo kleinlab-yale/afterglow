@@ -39,6 +39,10 @@ You start with three lives. Losing a round or restarting one you’ve played spe
 
 Open **Bicycle Run** from a Beijing Hutong puzzle. Time your throws to land parcels on lit doorsteps. The ride gets faster as you progress, with baskets and crates to hop over from Level 6. Each level offers one attempt every two hours, starting when you press **Start ride**. A successful delivery run earns one Large Firecracker. Drag it from beside the puzzle onto a tile to clear a 3 × 3 area without spending a move.
 
+Open **Wok Rush** from a Modern Beijing puzzle. Toss the exact ingredients from the customer's order into the wok and serve when the dish is ready. The first shift needs five of seven orders. Later shifts add longer recipes, no-chili requests, waiting customers, and tighter cooking windows. Each level gives you one shift every two hours from **Start shift**, and a successful shift earns one Large Firecracker.
+
+Egg orders start at Level 46. Crack the egg early for a firm yolk or later for a runny one. Watch the white set and the yolk change as it cooks. The egg and stir-fry each have their own cooking window, and both must be ready when you serve.
+
 Selected levels use fan, lantern, arch, or ribbon layouts. Match a 2×2 block on a shaped board for a firecracker that pops the pieces above, below, and on either side. Match four across for a row beam or four down for a column beam. An intersecting match makes a firecracker bundle that clears a 3×3 area, and five in a line makes a prism that clears a color. Slide a power piece toward a neighbor to fire it. A blast that hits another power piece sets off a chain. Earn one Supernova for every 24 stars from first-time clears where you didn’t use one. Fire it to clear every playable piece and marked patch without spending a move.
 
 A first clear earns 24 Style Coins at Level 1, with the base amount increasing by two every 20 levels. Each unused move adds one coin, up to eight. A clear earns one star, with a second for four unused moves and a third for eight. Replays earn a smaller payment plus any increase in your best payout.
