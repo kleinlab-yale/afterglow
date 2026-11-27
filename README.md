@@ -1,6 +1,6 @@
 # AFTERGLOW
 
-**Working title.** A single-player match-3 game about Mei, a seamstress starting out in a Beijing hutong with a patched everyday outfit. Puzzle wins build her wardrobe as her story moves through Beijing, New York City, and Connecticut's Gold Coast.
+**Working title.** A single-player match-3 game about Mei, a seamstress starting out in a Beijing hutong with a patched everyday outfit. Puzzle wins build her wardrobe as she moves through modern Beijing, Philadelphia, Boston, and Connecticut’s Gold Coast before reaching New York City.
 
 ## Play the draft
 
@@ -14,7 +14,7 @@ To open Afterglow without Safari’s bars, use Safari’s Share menu and tap **A
 
 Earlier saves keep their coins, purchases, and completed level numbers. A purchased piece becomes wearable at its current unlock level. Journey lets you replay the redesigned Lantern Lane with the cloth objective.
 
-Mei’s portrait shows her equipped outfit and accessories. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
+Mei can wear a necklace, earrings, hair bow, and bag together with any outfit. Use **Try on** to preview an unlocked item, **Buy** to add it to the wardrobe, and **Wear this** when you want Mei to put it on. Each pair of shoes has complete portraits with fitted outfits, including Mended Denim. Choose an outfit in the shoe preview and use **Wear with** to change both together. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
 
 Run `npm test` to check the puzzle engine, wardrobe progression, and play resources.
 
@@ -24,14 +24,16 @@ Fishdom combines limited-move match-3 objectives and power-ups with aquarium dec
 
 1. **Clear the cloth in Lantern Lane.** The opening puzzle gives you 27 moves to clear all 49 stitched patches. Match pieces over cloth or hit it with a power move. The pieces refill after every match, and the cloth marks show what still needs clearing. Later levels vary the collection and obstacle goals.
 2. **Make small upgrades early.** The first clear awards 24–32 Style Coins and unlocks Fresh Patches, an 18-coin repair for Mei’s existing jacket. A fabric hair tie, replacement laces, a utility tote, and simple cotton layers follow before tailored clothing enters the wardrobe.
-3. **Build toward the Gold Coast.** Four chapters span 365 levels and 43 upgrades, including 12 outfits, 24 accessories, five rides, and two properties. At about one clear a day, the estate milestone takes roughly a year.
+3. **Build toward New York.** Six chapters span 365 levels and 43 upgrades, including 12 outfits, 24 accessories, five rides, and two properties. At about one clear a day, the Skyline Gala takes roughly a year to reach.
 
 | Chapter | Setting | Levels | Customization milestone |
 | --- | --- | --- | --- |
 | Hutong Beginnings | Beijing hutong | 1–25 | Jacket repairs, cotton layers, secondhand clothes, and everyday chambray workwear |
-| Beijing Proper | Central Beijing | 26–169 | Linen, wool, embroidered silk, Honda Civic after Level 90, and Studio Tailoring after Level 165 |
-| New York Nights | New York City | 170–309 | Honda Pilot after Level 175, Manhattan trench, studio loft, Land Rover Defender after Level 210, runway look, and The Meridian coupe after Level 235 |
-| The Gold Coast | Connecticut’s Gold Coast | 310–365 | Coastal separates at Level 320, Gold Coast Estate at Level 365 |
+| Beijing Proper | Modern Beijing | 26–169 | Linen, wool, embroidered silk, Honda Civic after Level 90, and Studio Tailoring after Level 165 |
+| Philadelphia | Philadelphia, PA | 170–219 | Honda Pilot, Center City Trench, Philadelphia Studio Loft, Land Rover Defender, and Philadelphia Runway Look |
+| Boston | Boston, MA | 220–274 | The Meridian coupe after Level 235, pearl necklace, and leather weekender |
+| The Gold Coast | Connecticut’s Gold Coast | 275–334 | Coastal Separates after Level 320 and the Gold Coast Estate after Level 325 |
+| New York Nights | New York City | 335–365 | Sapphire Drops after Level 340 and the Skyline Gala at Level 365 |
 
 You start with five lives. Losing a round or restarting one you’ve played spends a life. A life refills every 30 minutes. At zero lives, wait for the next one before starting another round.
 

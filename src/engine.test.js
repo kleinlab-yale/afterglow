@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js?v=2';
+import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js?v=3';
 
 function fixture(level = 1) {
   const game = createGame(level);

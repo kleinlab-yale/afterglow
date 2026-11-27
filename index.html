@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Afterglow">
-  <meta name="description" content="Play match-3 puzzles and build Mei's wardrobe, from Beijing’s lantern-lit hutongs to the Connecticut Gold Coast.">
+  <meta name="description" content="Play match-3 puzzles and build Mei’s wardrobe as she travels from a Beijing hutong through Philadelphia, Boston, and Connecticut to New York City.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Afterglow · Match &amp; Style">
   <meta property="og:description" content="Match lanterns, set off firecrackers, and help Mei build a wardrobe one piece at a time.">
@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=10">
   <script type="module">
-    import('./src/app.js?v=7').catch(error => {
+    import('./src/app.js?v=11').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -119,7 +119,7 @@
             <button type="button" data-filter="look" aria-pressed="false">Outfits</button>
             <button type="button" data-filter="shoes" aria-pressed="false">Shoes</button>
             <button type="button" data-filter="bag" aria-pressed="false">Bags</button>
-            <button type="button" data-filter="jewelry" aria-pressed="false">Jewelry</button>
+            <button type="button" data-filter="jewelry" aria-pressed="false">Hair &amp; jewelry</button>
             <button type="button" data-filter="lifestyle" aria-pressed="false">Rides &amp; spaces</button>
           </div>
           <div class="shop-grid" id="shop-grid"></div>

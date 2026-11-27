@@ -1,9 +1,11 @@
-import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js?v=2';
+import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js?v=3';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js?v=4';
+} from './progression.js?v=8';
+import { avatarMarkup } from './avatar.js?v=3';
+import { footwearPortrait } from './wardrobe-fits.js?v=1';
 import { unlockAudio, releaseAudio, playSound } from './audio.js?v=2';
 import { icon } from './icons.js?v=2';
 import { bindBoardGestures } from './gestures.js?v=2';
@@ -11,7 +13,7 @@ import { showLightning } from './lightning.js';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
   lifeStatus, loseLife, rewardCharge, useCharge, setRound,
-} from './play-resources.js?v=2';
+} from './play-resources.js?v=3';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -39,7 +41,7 @@ const tileSpark = { rose: '#ff97c6', violet: '#e1a6ff', mint: '#86ffda', gold: '
 const defaultInstructions = 'Swap neighbors to match 3 in a row or column.';
 const defaultLook = { id: 'starter', name: 'Mended Denim', description: 'Mei’s patched jacket, faded jeans, and well-worn sneakers.', art: 'starter', cost: 0 };
 const stock = [{ ...defaultLook, slot: 'look' }, ...ITEMS].sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
-const locationOutfits = new Set(['starter', 'tailoring', 'luxury']);
+const accessorySlots = ['shoes', 'bag', 'necklace', 'jewelry', 'hair'];
 const pageSize = 15;
 const coin = '<span class="coin" aria-hidden="true">✦</span>';
 
@@ -323,30 +325,45 @@ function itemPhoto(item) {
   return imagePath(item.art);
 }
 
-function outfitPhoto(look, chapter, scene) {
-  const description = scene ? `Mei wearing ${look.name}` : '';
-  const image = file => `<img ${scene ? '' : 'loading="lazy"'} src="${file}" alt="${description}" width="625" height="625">`;
-  const starterInCentralBeijing = look.art === 'starter' && chapter.id === 'beijing-proper';
-  if (!scene && locationOutfits.has(look.art) && !starterInCentralBeijing) return image(imagePath(`mei-${chapter.art}-${look.art}`));
-  return `<div class="outfit-composite" style="--outfit-scene:url('${imagePath(scene?.art ?? chapter.backdrop)}')">${image(`./assets/mei-${look.art}.png`)}</div>`;
+function outfitPhoto(look, chapter, { scene, worn = [], focus } = {}) {
+  const description = scene ? `Mei wearing ${[look.name, ...worn.map(item => item.name)].join(', ')}` : '';
+  return `<div class="outfit-composite" style="--outfit-scene:url('${imagePath(scene?.art ?? chapter.backdrop)}')">${avatarMarkup(look, worn, { description, focus })}</div>`;
+}
+
+function activeLook() {
+  return getEquippedItem(progress, 'look') ?? defaultLook;
+}
+
+function ownedShoeFits(shoe) {
+  return stock.filter(look => look.slot === 'look' && footwearPortrait(look.art, shoe.id)
+    && ['owned', 'equipped'].includes(wardrobeStatus(look)));
+}
+
+function currentWardrobe(preview, fit) {
+  let look = preview?.slot === 'look' ? preview : activeLook();
+  if (preview?.slot === 'shoes') {
+    const choices = ownedShoeFits(preview);
+    look = choices.find(option => option.id === fit) ?? choices.find(option => option.id === look.id) ?? choices.at(-1) ?? look;
+  }
+  const worn = accessorySlots.map(slot => preview?.slot === slot ? preview : getEquippedItem(progress, slot))
+    .filter(item => item && (item.slot !== 'shoes' || footwearPortrait(look.art, item.id)));
+  return { look, worn };
 }
 
 function portrait(chapter) {
   const avatar = getAvatar(progress);
-  const look = getEquippedItem(progress, 'look') ?? defaultLook;
-  const accessories = ['bag', 'shoes', 'jewelry'].map(slot => getEquippedItem(progress, slot)).filter(Boolean);
+  const { look, worn } = currentWardrobe();
   const scenes = getProgressScenes(progress, chapter);
   const lifestyle = [scenes.ride, scenes.home].filter(Boolean);
   const portraitContent = `<section class="panel portrait-panel" aria-label="Mei’s current look">
     <div class="portrait-stage${scenes.portrait.slot === 'car' ? ' with-ride' : ''}">
-      ${outfitPhoto(look, chapter, scenes.portrait)}
+      ${outfitPhoto(look, chapter, { scene: scenes.portrait, worn })}
       <span class="photo-label">${icon('pin')} ${scenes.portrait.name}</span>
-      ${accessories.length ? `<div class="accessory-previews" aria-hidden="true">${accessories.map(item => `<img src="${itemPhoto(item)}" alt="" width="50" height="50">`).join('')}</div>` : ''}
     </div>
     <div class="portrait-caption">
       <div><p class="eyebrow">Current look</p><h2>${avatar.name}</h2><p class="portrait-look">${look.name} · ${look.description}</p></div>
     </div>
-    ${accessories.length ? `<div class="equipped-detail" aria-label="Equipped accessories">${accessories.map(item => `<span>${item.name}</span>`).join('')}</div>` : ''}
+    ${worn.length ? `<div class="equipped-detail" aria-label="Worn accessories">${worn.map(item => `<span>${item.name}</span>`).join('')}</div>` : ''}
   </section>`;
   if (!lifestyle.length) return portraitContent;
   return portraitContent + `<div class="owned-vistas">${lifestyle.map(item => {
@@ -354,25 +371,43 @@ function portrait(chapter) {
   }).join('')}</div>`;
 }
 
-function shopCard(item, chapter, preview = false) {
+function wearable(item) {
+  return item.slot === 'look' || accessorySlots.includes(item.slot);
+}
+
+function wardrobeStatus(item) {
+  if (item.id !== 'starter') return itemStatus(progress, item);
+  return activeLook().id === 'starter' ? 'equipped' : 'owned';
+}
+
+function wardrobeButton(item, status, { detail, fit } = {}) {
   const starter = item.id === 'starter';
-  const status = starter ? (getEquippedItem(progress, 'look') ? 'owned' : 'equipped') : itemStatus(progress, item);
+  const canWear = wearable(item);
+  const alternate = fit && fit.id !== activeLook().id;
   const action = {
-    equipped: { label: starter ? 'Currently worn' : ['look', 'bag', 'shoes', 'jewelry'].includes(item.slot) ? 'Remove' : 'In use', id: 'unequip', disabled: starter || ['car', 'home'].includes(item.slot) },
-    owned: { label: item.slot === 'look' || starter ? 'Wear this' : 'Equip', id: 'equip' },
-    available: { label: `${coin} ${item.cost.toLocaleString()} <span class="sr-only">coins</span>`, id: 'purchase' },
+    equipped: { label: starter ? 'Currently worn' : canWear ? 'Remove' : 'In use', id: 'unequip', disabled: starter || !canWear },
+    owned: { label: alternate ? `Wear with ${fit.name}` : canWear ? 'Wear this' : 'Equip', id: 'equip' },
+    available: { label: `Buy ${coin} ${item.cost.toLocaleString()} <span class="sr-only">coins</span>`, id: 'purchase' },
     unaffordable: { label: `${coin} ${item.cost.toLocaleString()} needed`, disabled: true },
     locked: { label: `${icon('lock')} Clear Level ${item.level}`, disabled: true },
   }[status];
+  const label = action.id === 'purchase' ? `Buy ${item.name} for ${item.cost} coins` : `${item.name}: ${action.label.replace(/<[^>]+>/g, '').trim()}`;
+  const primary = status === 'available' || (detail !== undefined && action.id === 'equip');
+  return `<button type="button" class="button ${primary ? 'button-primary' : 'button-secondary'}" data-action="${action.id ?? ''}" data-item="${item.id}"${detail === undefined ? '' : ` data-detail="${Number(detail)}"`}${fit ? ` data-fit="${fit.id}"` : ''} aria-label="${label}" ${action.disabled ? 'disabled' : ''}>${action.label}</button>`;
+}
+
+function shopCard(item, chapter, preview = false) {
+  const status = wardrobeStatus(item);
   const badge = preview ? `${icon('lock')} Next unlock`
-    : status === 'equipped' ? `${icon('check')} Equipped` : status === 'owned' ? 'Owned' : '';
+    : status === 'equipped' ? `${icon('check')} ${wearable(item) ? 'Wearing' : 'Equipped'}` : status === 'owned' ? 'Owned' : '';
+  const tryOn = wearable(item) && status !== 'locked' ? `<button type="button" class="button button-quiet" data-action="try-on" data-item="${item.id}" aria-label="Try on ${item.name}" aria-haspopup="dialog">Try on</button>` : '';
   return `<article class="panel shop-card${status === 'equipped' ? ' is-worn' : ''}${preview ? ' is-preview' : ''}">
     <div class="shop-photo">
       ${item.slot === 'look' ? outfitPhoto(item, chapter) : `<img src="${itemPhoto(item)}" alt="" width="510" height="510" loading="lazy">`}
       ${badge ? `<span class="shop-status">${badge}</span>` : ''}
     </div>
     <h3>${item.name}</h3><p>${item.description}</p>
-    <button type="button" class="button ${status === 'available' ? 'button-primary' : 'button-secondary'}" data-action="${action.id ?? ''}" data-item="${item.id}" aria-label="${action.id === 'purchase' ? `Buy ${item.name} for ${item.cost} coins` : `${item.name}: ${action.disabled ? action.label.replace(/<[^>]+>/g, '').trim() : action.label}`}" ${action.disabled ? 'disabled' : ''}>${action.label}</button>
+    <div class="shop-actions">${tryOn}${wardrobeButton(item, status)}</div>
   </article>`;
 }
 
@@ -387,6 +422,7 @@ function renderShop() {
   byId('wardrobe-milestone').textContent = nextLevel ? `Next reward after Level ${nextLevel}`
     : chapterEnd < LEVELS.length ? `Next chapter after Level ${chapterEnd}` : 'Every reward is available to collect.';
   const selection = stock.filter(item => filter === 'all' || item.slot === filter
+    || (filter === 'jewelry' && ['hair', 'necklace'].includes(item.slot))
     || (filter === 'lifestyle' && ['car', 'home'].includes(item.slot)));
   const cards = selection.map(item => {
     const locked = item.id !== 'starter' && itemStatus(progress, item) === 'locked';
@@ -492,22 +528,83 @@ function showView(next, focus = true) {
   }
 }
 
+function showTryOn(item, closeUp = item.slot !== 'shoes', selectedFit) {
+  let status = wardrobeStatus(item);
+  if (!wearable(item) || status === 'locked') return;
+  const chapter = getChapter(progress);
+  const { look, worn } = currentWardrobe(item, selectedFit);
+  const { portrait: scene } = getProgressScenes(progress, chapter);
+  const fit = item.slot === 'shoes' ? look : null;
+  if (fit && fit.id !== activeLook().id && status === 'equipped') status = 'owned';
+  const canZoom = item.slot !== 'look' || item.art === 'patched';
+  const detail = canZoom && closeUp;
+  const mode = status === 'equipped' ? 'Wearing now' : status === 'owned' ? 'Trying on · Owned' : 'Trying on';
+  const choices = fit ? ownedShoeFits(item) : [];
+  const currentShoes = getEquippedItem(progress, 'shoes');
+  let fitControl = '';
+  if (choices.length > 1) {
+    fitControl = `<div class="fit-options" role="group" aria-label="Choose a fitted outfit">${choices.map(option =>
+      `<button type="button" class="button button-quiet" data-action="try-on-fit" data-item="${item.id}" data-fit="${option.id}" data-detail="${Number(detail)}" aria-pressed="${option.id === fit.id}">${option.name}</button>`
+    ).join('')}</div>`;
+  } else if (fit) {
+    fitControl = `<p class="fit-note">Styled with ${fit.name}</p>`;
+  } else if (item.slot === 'look' && currentShoes && !footwearPortrait(look.art, currentShoes.id)) {
+    fitControl = '<p class="fit-note">Mei will wear the shoes that come with this outfit.</p>';
+  }
+  const zoomButton = canZoom ? `<button type="button" class="button button-quiet" data-action="try-on-zoom" data-item="${item.id}" data-detail="${Number(!detail)}"${fit ? ` data-fit="${fit.id}"` : ''}>${detail ? 'Full look' : 'Close-up'}</button>` : '';
+  openDialog(`<p class="eyebrow">${mode}</p><h2 id="dialog-title">${item.name}</h2>
+    <div class="try-on-portrait${detail ? ' is-close-up' : ''}${fitControl ? ' with-fit-controls' : ''}">${outfitPhoto(look, chapter, { scene, worn, focus: detail ? item : null })}</div>
+    ${fitControl}
+    <div class="modal-actions">${zoomButton}${wardrobeButton(item, status, { detail, fit })}</div>`);
+}
+
+function wearLook(state, look) {
+  return look.id === 'starter' ? unequipItem(state, state.equipped.look) : equipItem(state, look.id);
+}
+
 function shopAction(button) {
   if (view !== 'wardrobe' || !betweenRounds) return;
-  const { action, item: id } = button.dataset;
-  const item = ITEMS.find(piece => piece.id === id);
+  const { action, item: id, fit, detail } = button.dataset;
+  const item = stock.find(piece => piece.id === id);
+  if (!item) return;
+  if (action === 'try-on' || action === 'try-on-zoom' || action === 'try-on-fit') {
+    showTryOn(item, detail === undefined ? undefined : detail === '1', fit);
+    if (action === 'try-on-zoom') dialog.querySelector('[data-action="try-on-zoom"]')?.focus({ preventScroll: true });
+    if (action === 'try-on-fit') dialog.querySelector('[data-action="try-on-fit"][aria-pressed="true"]')?.focus({ preventScroll: true });
+    return;
+  }
+  const fromTryOn = dialog.open && dialog.contains(button);
   const before = progress;
-  if (id === 'starter' && action === 'equip') {
-    progress = unequipItem(progress, progress.equipped.look);
-  } else if (action === 'purchase') progress = purchaseItem(progress, id);
-  else if (action === 'equip') progress = equipItem(progress, id);
+  if (action === 'purchase') progress = purchaseItem(progress, id);
   else if (action === 'unequip') progress = unequipItem(progress, id);
+  else if (action === 'equip') {
+    const current = activeLook();
+    const shoe = getEquippedItem(progress, 'shoes');
+    if (!fromTryOn && ((item.slot === 'shoes' && !footwearPortrait(current.art, id))
+      || (item.slot === 'look' && shoe && !footwearPortrait(item.art, shoe.id)))) {
+      showTryOn(item);
+      return;
+    }
+    if (item.slot === 'look') progress = wearLook(progress, item);
+    else if (item.slot === 'shoes') {
+      const { look } = currentWardrobe(item, fit);
+      const outfit = look.id === current.id ? progress : wearLook(progress, look);
+      const dressed = itemStatus(outfit, item) === 'equipped' ? outfit : equipItem(outfit, id);
+      if (itemStatus(dressed, item) === 'equipped') progress = dressed;
+    } else progress = equipItem(progress, id);
+  }
   if (progress === before) return;
   saveProgress(progress);
   renderProgress();
-  byId('shop-grid').querySelector(`[data-item="${id}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  if (fromTryOn && action !== 'unequip') {
+    showTryOn(item, detail === '1', fit);
+    (dialog.querySelector('[data-action="equip"], [data-action="unequip"]:not(:disabled)') ?? dialog.querySelector('.modal-close'))?.focus({ preventScroll: true });
+  } else {
+    if (fromTryOn) dialog.close();
+    byId('shop-grid').querySelector(`.shop-actions button[data-item="${id}"]:not(.button-quiet, :disabled)`)?.focus({ preventScroll: true });
+  }
   sound(action === 'purchase' ? 'purchase' : 'swap');
-  const name = item?.name ?? defaultLook.name;
+  const { name } = item;
   if (action === 'purchase') showToast(`${name} added to your collection.`);
   else showToast(action === 'equip' ? `${name} equipped.` : `${name} returned to your wardrobe.`);
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=2';
+import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=3';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, lifeStatus, loadPlayResources, loseLife,
   rewardCharge, savePlayResources, setRound, useCharge,

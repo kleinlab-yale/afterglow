@@ -1,4 +1,8 @@
-import { LEVELS } from './engine.js?v=2';
+import { LEVELS } from './engine.js?v=3';
+import { CHAPTERS, chapterForLevel } from './journey.js?v=1';
+import { footwearPortrait } from './wardrobe-fits.js?v=1';
+
+export { CHAPTERS, chapterForLevel };
 
 export const LEVEL_COUNT = LEVELS.length;
 
@@ -11,25 +15,6 @@ export const AVATARS = [
   },
 ];
 
-export const CHAPTERS = [
-  {
-    id: 'hutong-beginnings', name: 'Hutong Beginnings', level: 1, location: 'Beijing hutong', art: 'beijing',
-    backdrop: 'place-beijing', playBackdrop: 'play-beijing',
-  },
-  {
-    id: 'beijing-proper', name: 'Beijing Proper', level: 26, location: 'Central Beijing', art: 'beijing',
-    backdrop: 'play-beijing-roofs', playBackdrop: 'play-beijing-roofs',
-  },
-  {
-    id: 'new-york-nights', name: 'New York Nights', level: 170, location: 'New York City', art: 'new-york',
-    backdrop: 'place-new-york', playBackdrop: 'play-new-york',
-  },
-  {
-    id: 'the-gold-coast', name: 'The Gold Coast', level: 310, location: 'Connecticut’s Gold Coast', art: 'gold-coast',
-    backdrop: 'place-gold-coast', playBackdrop: 'play-gold-coast',
-  },
-];
-
 const inventory = [
   {
     id: 'fresh-patches', name: 'Fresh Patches', slot: 'look',
@@ -37,14 +22,14 @@ const inventory = [
     description: 'Mei reinforces her old jacket with a fresh patch and new stitching.',
   },
   {
-    id: 'fabric-tie', name: 'Fabric Hair Tie', slot: 'jewelry',
+    id: 'fabric-tie', name: 'Fabric Hair Tie', slot: 'hair',
     level: 3, cost: 30, art: 'fabric-tie', accent: '#987295',
     description: 'A simple plum ribbon made from an offcut.',
   },
   {
     id: 'new-laces', name: 'Fresh Laces', slot: 'shoes',
     level: 4, cost: 34, art: 'laces', accent: '#d7c6b7',
-    description: 'New cream laces for Mei’s worn canvas shoes.',
+    description: 'Fresh lavender laces for Mei’s worn canvas shoes.',
   },
   {
     id: 'utility-tote', name: 'Utility Tote', slot: 'bag',
@@ -118,8 +103,8 @@ const inventory = [
   },
   {
     id: 'city-bike', name: 'Delivery Bicycle', slot: 'car',
-    level: 55, cost: 330, art: 'city-bike', accent: '#bba4ca',
-    description: 'A refurbished lilac bicycle for deliveries through the lanes.',
+    level: 55, cost: 330, art: 'bike-beijing-modern', accent: '#bba4ca',
+    description: 'A refurbished lilac bicycle for deliveries between Beijing’s design shops.',
   },
   {
     id: 'city-loafers', name: 'City Loafers', slot: 'shoes',
@@ -133,7 +118,7 @@ const inventory = [
   },
   {
     id: 'honda-civic', name: 'Honda Civic', slot: 'car',
-    level: 90, cost: 650, art: 'honda-civic', accent: '#91a7c0',
+    level: 90, cost: 650, art: 'civic-beijing-modern', accent: '#91a7c0',
     description: 'Mei’s first car, a silver-blue sedan for fabric runs across Beijing.',
   },
   {
@@ -142,7 +127,7 @@ const inventory = [
     description: 'A slim structured plum case sized for fashion drawings.',
   },
   {
-    id: 'jade-pendant', name: 'Jade Pendant', slot: 'jewelry',
+    id: 'jade-pendant', name: 'Jade Pendant', slot: 'necklace',
     level: 105, cost: 455, art: 'jade-charm', accent: '#86c9ab',
     description: 'A pale jade pendant on a fine chain.',
   },
@@ -173,13 +158,13 @@ const inventory = [
   },
   {
     id: 'honda-pilot', name: 'Honda Pilot', slot: 'car',
-    level: 175, cost: 1050, art: 'honda-pilot', accent: '#62758f',
+    level: 175, cost: 1050, art: 'pilot-philadelphia', accent: '#62758f',
     description: 'A roomy graphite-blue SUV for garment racks and bolts of fabric.',
   },
   {
-    id: 'manhattan-trench', name: 'Manhattan Trench', slot: 'look',
+    id: 'manhattan-trench', name: 'Center City Trench', slot: 'look',
     level: 181, cost: 1050, art: 'city', accent: '#c29572',
-    description: 'A camel trench and smart shoes for days between New York appointments.',
+    description: 'A camel trench and smart shoes for fittings around Center City.',
   },
   {
     id: 'city-day-bag', name: 'City Day Bag', slot: 'bag',
@@ -192,27 +177,28 @@ const inventory = [
     description: 'Oxblood patent pumps for gallery openings and dinners.',
   },
   {
-    id: 'garment-district-loft', name: 'Garment District Loft', slot: 'home',
-    level: 202, cost: 1450, art: 'loft', accent: '#c7ad9f',
-    description: 'A light-filled workspace with a view over New York’s rooftops.',
+    id: 'garment-district-loft', name: 'Philadelphia Studio Loft', slot: 'home',
+    level: 202, cost: 1450, art: 'loft-philadelphia', accent: '#c7ad9f',
+    description: 'A light-filled sewing studio in a converted Philadelphia loft.',
   },
   {
     id: 'land-rover-defender', name: 'Land Rover Defender', slot: 'car',
-    level: 210, cost: 1500, art: 'land-rover-defender', accent: '#9da88b',
-    description: 'A sage Defender 110 with a cream roof for weekend drives out of the city.',
+    level: 210, cost: 1500, art: 'defender-philadelphia', accent: '#9da88b',
+    description: 'A sage Defender 110 with a cream roof for weekends along the Schuylkill.',
   },
   {
-    id: 'beijing-runway-look', name: 'New York Runway Look', slot: 'look',
+    id: 'beijing-runway-look', name: 'Philadelphia Runway Look', slot: 'look',
     level: 218, cost: 1060, art: 'runway', accent: '#b696c9',
-    description: 'A dramatic black and plum ensemble for Mei’s New York runway show.',
+    description: 'A dramatic black and plum ensemble for Mei’s Philadelphia runway show.',
   },
   {
     id: 'meridian', name: 'The Meridian', slot: 'car',
-    level: 235, cost: 2300, art: 'car', accent: '#bd9de7',
+    level: 235, cost: 2300, art: 'meridian-boston', accent: '#bd9de7',
+    sceneByChapter: { 'new-york-nights': 'car' },
     description: 'A grand-touring coupe with room for a weekend away.',
   },
   {
-    id: 'pearl-necklace', name: 'Pearl Necklace', slot: 'jewelry',
+    id: 'pearl-necklace', name: 'Pearl Necklace', slot: 'necklace',
     level: 245, cost: 880, art: 'pearl-necklace', accent: '#edd3c5',
     description: 'A short strand of pearls for evening outfits.',
   },
@@ -243,7 +229,7 @@ const inventory = [
   },
   {
     id: 'gold-coast-estate', name: 'Gold Coast Estate', slot: 'home',
-    level: 365, cost: 3700, art: 'mansion', accent: '#f5ce8d',
+    level: 325, cost: 3700, art: 'mansion', accent: '#f5ce8d',
     description: 'A waterfront estate with a terrace and views over Long Island Sound.',
   },
 ];
@@ -282,6 +268,12 @@ function validSpareMoves(level, movesLeft) {
   return Math.min(LEVELS[level - 1].moves, nonnegativeInteger(movesLeft));
 }
 
+function keepFittedShoes(equipped) {
+  const look = ITEMS_BY_ID.get(equipped.look)?.art ?? 'starter';
+  if (equipped.shoes && !footwearPortrait(look, equipped.shoes)) delete equipped.shoes;
+  return equipped;
+}
+
 function normalizeProgress(value) {
   const state = startingProgress();
   if (!value || typeof value !== 'object') return state;
@@ -307,9 +299,13 @@ function normalizeProgress(value) {
   }
   for (const id of state.owned) {
     const { slot, level } = ITEMS_BY_ID.get(id);
-    if (state.completed[level] && value.equipped?.[slot] === id) state.equipped[slot] = id;
+    const legacyJewelry = (slot === 'hair' || slot === 'necklace') && !value.equipped?.[slot]
+      && value.equipped?.jewelry === id;
+    const wasWearing = value.equipped?.[slot] === id || legacyJewelry;
+    if (state.completed[level] && wasWearing) state.equipped[slot] = id;
   }
 
+  keepFittedShoes(state.equipped);
   return state;
 }
 
@@ -364,10 +360,6 @@ export function getEquippedItem(state, slot) {
   return null;
 }
 
-export function chapterForLevel(level) {
-  return CHAPTERS.findLast(chapter => chapter.level <= level) ?? CHAPTERS[0];
-}
-
 export function chapterEndLevel(chapter) {
   return (CHAPTERS[CHAPTERS.indexOf(chapter) + 1]?.level ?? LEVEL_COUNT + 1) - 1;
 }
@@ -379,12 +371,13 @@ export function getChapter(state) {
 export function getProgressScenes(state, chapter = getChapter(state)) {
   const ride = getEquippedItem(state, 'car');
   const home = getEquippedItem(state, 'home');
-  const localRide = ride?.chapter === chapter.id ? ride : null;
+  const touringScene = ride?.sceneByChapter?.[chapter.id];
+  const localRide = touringScene ? { ...ride, art: touringScene } : ride?.chapter === chapter.id ? ride : null;
   const localHome = home?.chapter === chapter.id ? home : null;
   // The wardrobe is based at Mei's local home. Play highlights the later of the equipped milestones.
   const playUpgrade = (localRide?.level ?? 0) > (localHome?.level ?? 0) ? localRide : localHome;
   return {
-    ride,
+    ride: localRide ?? ride,
     home,
     portrait: localHome ?? localRide ?? { name: chapter.location, art: chapter.backdrop },
     play: playUpgrade?.art ?? chapter.playBackdrop,
@@ -402,7 +395,9 @@ export function itemStatus(state, itemOrId) {
 export function equipItem(state, id) {
   const item = ITEMS_BY_ID.get(id);
   if (!item || itemStatus(state, item) !== 'owned') return state;
-  return { ...state, equipped: { ...state.equipped, [item.slot]: id } };
+  if (item.slot === 'shoes' && !footwearPortrait(getLook(state), id)) return state;
+  const equipped = keepFittedShoes({ ...state.equipped, [item.slot]: id });
+  return { ...state, equipped };
 }
 
 export function unequipItem(state, id) {
@@ -410,17 +405,18 @@ export function unequipItem(state, id) {
   if (!item || itemStatus(state, item) !== 'equipped') return state;
   const equipped = { ...state.equipped };
   delete equipped[item.slot];
-  return { ...state, equipped };
+  return { ...state, equipped: keepFittedShoes(equipped) };
 }
 
 export function purchaseItem(state, id) {
   const item = ITEMS_BY_ID.get(id);
   if (!item || itemStatus(state, item) !== 'available') return state;
+  const useOnPurchase = item.slot === 'car' || item.slot === 'home';
   return {
     ...state,
     coins: state.coins - item.cost,
     owned: [...state.owned, id],
-    equipped: { ...state.equipped, [item.slot]: id },
+    equipped: useOnPurchase ? { ...state.equipped, [item.slot]: id } : state.equipped,
   };
 }
 

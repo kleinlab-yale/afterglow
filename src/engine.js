@@ -1,3 +1,5 @@
+import { levelTitle } from './journey.js?v=1';
+
 export const SIZE = 7;
 const CELL_COUNT = SIZE * SIZE;
 const CAMPAIGN_LENGTH = 365;
@@ -11,46 +13,8 @@ export const TILES = [
   { id: 'orange', name: 'Yuanbao ingot', plural: 'Yuanbao ingots' },
 ];
 
-// These groups set puzzle difficulty and opening layouts independently of the story chapters.
-const puzzleGroups = [
-  {
-    start: 1,
-    names: ['Lantern Lane', 'Morning Market', 'Blue Courtyard', 'Golden Hour', 'Courtyard Windows',
-      'Bicycle Alley', 'The Fabric Stall', 'A Cup of Tea', 'Corner Tailor', 'Paper Lanterns'],
-  },
-  {
-    start: 16,
-    names: ['Market Day', 'Secondhand Row', 'Button Stall', 'Covered Market', 'Beaded Trims',
-      'Old Books and Brocade', 'Sunday Bargains', 'The Shoe Repair', 'Market Closing', 'Silk and Canvas'],
-  },
-  {
-    start: 50,
-    names: ['First Fitting', 'Cutting Table', 'A Bolt of Silk', 'The Workroom', 'Basting Stitches',
-      'Paper Patterns', 'The Fitting Room', 'Sample Sale', 'Evening Shift', 'A Final Stitch'],
-  },
-  {
-    start: 100,
-    names: ['Backstage in Beijing', 'Dress Rehearsal', 'Flashbulbs', 'The Waiting Room', 'Front Row',
-      'An Evening Premiere', 'Runway Lights', 'Last Looks', 'Final Walk', 'City After Dark'],
-  },
-  {
-    start: 170,
-    names: ['Arrival in New York', 'Fifth Avenue', 'Hudson at Night', 'Skyline Lights', 'West Village',
-      'Gallery Opening', 'Garment District', 'Park Avenue', 'Rooftop Fitting', 'Downtown After Hours'],
-  },
-  {
-    start: 310,
-    names: ['Coastal Drive', 'The Sound', 'Greenwich Avenue', 'Harbor Lights', 'Garden Terrace',
-      'Open House', 'Stone Steps', 'Sunset on the Sound', 'Gold Coast Evening', 'The Estate Gardens'],
-  },
-];
-
-const milestoneTitles = {
-  25: 'Farewell to the Lanes',
-  26: 'Across Beijing',
-  165: 'The Studio Fitting',
-  169: 'Last Night in Beijing',
-};
+// Keep puzzle difficulty and layouts independent of the story chapters.
+const difficultyBands = [1, 16, 50, 100, 170, 310];
 
 const patchPatterns = [
   (row, column) => Math.abs(row - 3) <= 1 && Math.abs(column - 3) <= 2,
@@ -86,10 +50,11 @@ const boardShapes = [
 const allSlots = Array.from({ length: CELL_COUNT }, (_, index) => index);
 
 function campaignLevel(id, shaped = true) {
+  const title = levelTitle(id);
   if (id === 1 || id === CAMPAIGN_LENGTH) {
     const first = id === 1;
     return {
-      id, title: first ? 'Lantern Lane' : 'The Housewarming', moves: first ? 27 : 39,
+      id, title, moves: first ? 27 : 39,
       goals: first ? { frost: CELL_COUNT } : { rose: 22, violet: 22, frost: CELL_COUNT },
       surface: first ? 'fabric' : 'frost',
       frost: [...allSlots],
@@ -97,31 +62,29 @@ function campaignLevel(id, shaped = true) {
     };
   }
 
-  const chapter = puzzleGroups.findLastIndex(({ start }) => start <= id);
-  const { start, names } = puzzleGroups[chapter];
-  const chapterLevel = id - start;
+  const difficulty = difficultyBands.findLastIndex(start => start <= id);
   const { colors, patches, moves } = roundTypes[(id - 2) % roundTypes.length];
   const pattern = patchPatterns[Math.floor(id / 3) % patchPatterns.length];
   const irregular = shaped && id >= 4 && (id % 4 === 0 || id % 11 === 6);
-  const [shape, rows] = irregular ? boardShapes[(Math.floor((id - 4) / 4) + chapter) % boardShapes.length] : [];
+  const [shape, rows] = irregular ? boardShapes[(Math.floor((id - 4) / 4) + difficulty) % boardShapes.length] : [];
   const holes = rows ? allSlots.filter(index => rows[rowOf(index)][columnOf(index)] === '.') : [];
   const frost = patches ? allSlots.filter(index => !holes.includes(index) && pattern(rowOf(index), columnOf(index))) : [];
   const colorStart = (id + Math.floor(id / TILES.length)) % TILES.length;
   const goals = Object.fromEntries(Array.from({ length: colors }, (_, index) => {
     const tile = TILES[(colorStart + index * 2) % TILES.length];
-    return [tile.id, 13 + chapter * 2 + (id + index * 7) % 6];
+    return [tile.id, 13 + difficulty * 2 + (id + index * 7) % 6];
   }));
   if (frost.length) goals.frost = frost.length;
 
   return {
     id,
-    title: milestoneTitles[id] ?? names[chapterLevel % names.length],
-    moves: moves + Math.floor(chapter / 2),
+    title,
+    moves: moves + Math.floor(difficulty / 2),
     goals,
     frost,
     holes,
     shape,
-    surface: frost.length ? (chapter < 2 ? 'fabric' : 'frost') : null,
+    surface: frost.length ? (difficulty < 2 ? 'fabric' : 'frost') : null,
   };
 }
 
