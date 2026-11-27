@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, findHint, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js';
+import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js';
 
 function fixture(level = 1) {
   const game = createGame(level);
@@ -104,6 +104,23 @@ test('a 2×2 match creates a firecracker that can set off a beam', () => {
     { source: 25, targets: [21, 22, 23, 24, 25, 26, 27] },
   ]);
   ok([21, 22, 23, 24, 25, 26, 27].every(index => chain.steps[0].cleared.includes(index)));
+});
+
+test('the Blue Courtyard hint points the coin into its match with the bundle', () => {
+  const game = createGame(3);
+  const colors = { O: 'orange', B: 'blue', R: 'rose', M: 'mint', G: 'gold', V: 'violet' };
+  const rows = ['OBORMRR', 'GVGVMGM', 'MOBOVGR', 'GRVVOOG', 'ROGGRMB', 'BMRGVGB', 'OGBMGMO'];
+  game.board = [...rows.join('')].map((color, index) => ({
+    type: colors[color], power: index === 38 ? 'burst' : undefined, frost: index === 45,
+  }));
+  game.remaining = { gold: 0, frost: 1 };
+
+  const hint = findHintPreview(game.board, game.remaining);
+  deepEqual(hint, {
+    from: 46, to: 39, match: { cells: [38, 39, 40], direction: 'row' },
+    triggered: [{ index: 38, power: 'burst' }], patches: [45],
+  });
+  equal(playSwap(game, hint.from, hint.to).game.status, 'won');
 });
 
 test('non-adjacent and nonmatching swaps preserve the turn', () => {

@@ -348,6 +348,11 @@ function markPressure(board, remaining) {
 }
 
 export function findHint(board, remaining = {}) {
+  const hint = findHintPreview(board, remaining);
+  return hint ? [hint.from, hint.to] : null;
+}
+
+export function findHintPreview(board, remaining = {}) {
   let best = null;
   let bestValue = -Infinity;
   const pressure = markPressure(board, remaining);
@@ -366,7 +371,7 @@ export function findHint(board, remaining = {}) {
       const activations = powerActivations(swapped, from, to);
       if (!groups.length && !activations.size) continue;
 
-      const { hit, created } = hitsFor(swapped, groups, [to, from], activations);
+      const { hit, created, triggered } = hitsFor(swapped, groups, [to, from], activations);
       const collect = { ...remaining };
       let value = hit.size + created.size * 5;
       for (const index of hit) {
@@ -383,13 +388,24 @@ export function findHint(board, remaining = {}) {
         }
       }
       if (value > bestValue) {
-        best = [from, to];
+        best = { from, to, groups, hit, triggered };
         bestValue = value;
       }
     }
   }
 
-  return best;
+  if (!best) return null;
+
+  let { from, to } = best;
+  const directPower = board[from].power || board[to].power;
+  const runs = best.groups.flatMap(group => group.runs);
+  const endsInMatch = runs.some(run => run.cells.includes(to));
+  // Point from the power piece or from the piece that moves into the match.
+  if (directPower ? !board[from].power : !endsInMatch) [from, to] = [to, from];
+  const destinationRuns = runs.filter(run => run.cells.includes(to));
+  const match = directPower ? null : destinationRuns.find(run => run.direction !== 'square') ?? destinationRuns[0];
+
+  return { from, to, match, triggered: best.triggered, patches: [...best.hit].filter(index => board[index].frost) };
 }
 
 function containsMove(board) {

@@ -14,6 +14,8 @@ To open Afterglow without Safari’s bars, use Safari’s Share menu and tap **A
 
 Earlier saves keep their coins, purchases, and completed level numbers. A purchased piece becomes wearable at its current unlock level. Journey lets you replay the redesigned Lantern Lane with the cloth objective.
 
+Mei’s portrait shows her equipped outfit and accessories. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
+
 Run `npm test` to check the puzzle engine, wardrobe progression, and play resources.
 
 ## Design blueprint
@@ -22,13 +24,13 @@ Fishdom combines limited-move match-3 objectives and power-ups with aquarium dec
 
 1. **Clear the cloth in Lantern Lane.** The opening puzzle gives you 27 moves to clear all 49 stitched patches. Match pieces over cloth or hit it with a power move. The pieces refill after every match, and the cloth marks show what still needs clearing. Later levels vary the collection and obstacle goals.
 2. **Make small upgrades early.** The first clear awards 24–32 Style Coins and unlocks Fresh Patches, an 18-coin repair for Mei’s existing jacket. A fabric hair tie, replacement laces, a utility tote, and simple cotton layers follow before tailored clothing enters the wardrobe.
-3. **Build toward the Gold Coast.** Four chapters span 365 levels and 40 upgrades, including 12 outfits, 24 accessories, and four transport and property upgrades. At about one clear a day, the estate milestone takes roughly a year.
+3. **Build toward the Gold Coast.** Four chapters span 365 levels and 43 upgrades, including 12 outfits, 24 accessories, five rides, and two properties. At about one clear a day, the estate milestone takes roughly a year.
 
 | Chapter | Setting | Levels | Customization milestone |
 | --- | --- | --- | --- |
 | Hutong Beginnings | Beijing hutong | 1–25 | Jacket repairs, cotton layers, secondhand clothes, and everyday chambray workwear |
-| Beijing Proper | Central Beijing | 26–169 | Linen, wool, and embroidered silk build toward Studio Tailoring at Level 165 |
-| New York Nights | New York City | 170–309 | Manhattan trench, runway look, studio loft, and The Meridian coupe |
+| Beijing Proper | Central Beijing | 26–169 | Linen, wool, embroidered silk, Honda Civic after Level 90, and Studio Tailoring after Level 165 |
+| New York Nights | New York City | 170–309 | Honda Pilot after Level 175, Manhattan trench, studio loft, Land Rover Defender after Level 210, runway look, and The Meridian coupe after Level 235 |
 | The Gold Coast | Connecticut’s Gold Coast | 310–365 | Coastal separates at Level 320, Gold Coast Estate at Level 365 |
 
 You start with five lives. Losing a round or restarting one you’ve played spends a life. A life refills every 30 minutes. At zero lives, wait for the next one before starting another round.

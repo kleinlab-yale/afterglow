@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  ITEMS, LEVEL_COUNT, getLook, getChapter, chapterEndLevel, equipItem, itemStatus, purchaseItem, recordWin,
+  ITEMS, LEVEL_COUNT, getLook, getChapter, getProgressScenes, chapterForLevel, chapterEndLevel, equipItem, itemStatus, purchaseItem, recordWin,
   resetProgress, rewardForWin,
 } from './progression.js';
 
@@ -52,6 +52,66 @@ test('first-clear rewards fund each outfit, some accessories, and both major pur
   assert.equal(state.unlockedLevel, 365);
   assert.equal(state.equipped.car, 'meridian');
   assert.equal(state.equipped.home, 'gold-coast-estate');
+});
+
+test('first clears unlock and fund the rides in order alongside wardrobe purchases', () => {
+  const rides = ITEMS.filter(item => item.slot === 'car').sort((a, b) => a.level - b.level);
+  const rideIds = rides.map(item => item.id);
+  assert.deepEqual(rideIds, ['city-bike', 'honda-civic', 'honda-pilot', 'land-rover-defender', 'meridian']);
+  const wardrobe = new Set(['fresh-patches', 'utility-tote', 'chambray-workwear', 'pressed-linen', 'leather-satchel', 'manhattan-trench']);
+  const purchases = ITEMS.filter(item => item.slot === 'car' || wardrobe.has(item.id));
+  let state = resetProgress();
+
+  for (let level = 1; level <= rides.at(-1).level; level++) {
+    const unlock = purchases.filter(item => item.level === level);
+    for (const item of unlock) assert.equal(itemStatus(state, item), 'locked', item.name);
+    state = recordWin(state, level, 0, 1000).state;
+    for (const item of unlock) {
+      assert.equal(itemStatus(state, item), 'available', item.name);
+      state = purchaseItem(state, item.id);
+      assert.equal(state.equipped[item.slot], item.id);
+    }
+  }
+
+  assert.deepEqual(state.owned.filter(id => rideIds.includes(id)), rideIds);
+  assert.equal(equipItem(state, 'city-bike').equipped.car, 'city-bike');
+  assert.equal(equipItem(state, 'honda-civic').equipped.car, 'honda-civic');
+});
+
+test('scenes follow chapter clears and equipped rides and properties', () => {
+  let state = resetProgress();
+  const clearThrough = target => {
+    for (let level = state.unlockedLevel; level <= target; level++) state = recordWin(state, level, 0, 1000).state;
+  };
+  const expectScenes = (portrait, play, chapter) => {
+    const scenes = getProgressScenes(state, chapter);
+    assert.equal(scenes.portrait.art, portrait);
+    assert.equal(scenes.play, play);
+  };
+
+  expectScenes('place-beijing', 'play-beijing');
+  clearThrough(90);
+  expectScenes('play-beijing-roofs', 'play-beijing-roofs');
+  state = purchaseItem(state, 'honda-civic');
+  expectScenes('honda-civic', 'honda-civic');
+  expectScenes('place-beijing', 'play-beijing', chapterForLevel(1));
+
+  clearThrough(202);
+  expectScenes('place-new-york', 'play-new-york');
+  state = purchaseItem(state, 'honda-pilot');
+  expectScenes('honda-pilot', 'honda-pilot');
+  state = purchaseItem(state, 'garment-district-loft');
+  expectScenes('loft', 'loft');
+  clearThrough(210);
+  state = purchaseItem(state, 'land-rover-defender');
+  expectScenes('loft', 'land-rover-defender');
+  state = equipItem(state, 'honda-pilot');
+  expectScenes('loft', 'loft');
+
+  clearThrough(365);
+  expectScenes('place-gold-coast', 'play-gold-coast');
+  state = purchaseItem(state, 'gold-coast-estate');
+  expectScenes('mansion', 'mansion');
 });
 
 test('a replay can replenish spending money and keeps the best recorded reward', () => {

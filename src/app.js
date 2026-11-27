@@ -1,9 +1,9 @@
-import { SIZE, TILES, LEVELS, createGame, findHint, playSwap, useSupernova } from './engine.js';
+import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
-  chapterForLevel, chapterEndLevel, getChapter,
+  chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js';
+} from './progression.js?v=3';
 import { unlockAudio, releaseAudio, playSound } from './audio.js?v=2';
 import { icon } from './icons.js?v=2';
 import { bindBoardGestures } from './gestures.js?v=2';
@@ -34,8 +34,9 @@ const powers = {
   prism: { name: 'Prism', fired: 'Color cleared!', tip: 'Slide it into a piece to clear that color.' },
 };
 const powerMarks = { row: '↔', column: '↕', prism: '✦' };
+const swapDirections = { 1: ['→', 'right'], '-1': ['←', 'left'], [SIZE]: ['↓', 'down'], [-SIZE]: ['↑', 'up'] };
 const tileSpark = { rose: '#ff97c6', violet: '#e1a6ff', mint: '#86ffda', gold: '#ffe477', blue: '#a4e5ff', orange: '#ffc49c' };
-const defaultInstructions = 'Drag a piece to its neighbor.';
+const defaultInstructions = 'Swap neighbors to match 3 in a row or column.';
 const defaultLook = { id: 'starter', name: 'Mended Denim', description: 'Mei’s patched jacket, faded jeans, and well-worn sneakers.', art: 'starter', cost: 0 };
 const stock = [{ ...defaultLook, slot: 'look' }, ...ITEMS].sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
 const locationOutfits = new Set(['starter', 'tailoring', 'luxury']);
@@ -52,7 +53,7 @@ let filter = 'all';
 let journeyChapter = null;
 let journeyPage = 0;
 let selected = null;
-let hinted = [];
+let hint = null;
 let busy = false;
 let outcome;
 let focusIndex = 0;
@@ -94,7 +95,8 @@ window.addEventListener('pagehide', releaseAudio);
 
 function gem(type, power) {
   const mark = powerMarks[power];
-  return `<span class="gem ${type}${power ? ` is-${power}` : ''}" aria-hidden="true">${mark ? `<span class="power-mark ${power}">${mark}</span>` : ''}</span>`;
+  const badge = mark || power === 'burst' ? `<span class="power-mark ${power}">${mark ?? ''}</span>` : '';
+  return `<span class="gem ${type}${power ? ` is-${power}` : ''}" aria-hidden="true">${badge}</span>`;
 }
 
 function imagePath(filename) {
@@ -189,8 +191,9 @@ function renderBoard(colors) {
     if (cell.power) node.dataset.power = cell.power;
     else delete node.dataset.power;
     const name = cell.power ? powers[cell.power].name : tileNames[cell.type];
+    const matchType = cell.power === 'burst' ? ` (matches ${tilePlurals[cell.type].toLowerCase()})` : '';
     const marking = cell.frost ? clothLevel() ? ' over stitched cloth' : ' over frost' : '';
-    node.setAttribute('aria-label', `${name}${marking}, row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`);
+    node.setAttribute('aria-label', `${name}${matchType}${marking}, row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`);
   });
   renderSelection();
 }
@@ -199,15 +202,33 @@ function renderSelection() {
   cells.forEach((node, index) => {
     if (node.disabled) return;
     const isSelected = selected === index;
-    const isHintStart = hinted[0] === index;
+    const isHintStart = hint?.from === index;
+    const isHintEnd = hint?.to === index;
     node.classList.toggle('selected', isSelected);
-    node.classList.toggle('hinted', hinted.includes(index));
     node.classList.toggle('hint-from', isHintStart);
-    node.classList.toggle('hint-to', hinted[1] === index);
-    if (isHintStart) node.dataset.hint = { 1: '›', '-1': '‹', [SIZE]: '↓', [-SIZE]: '↑' }[hinted[1] - index];
+    node.classList.toggle('hint-to', isHintEnd);
+    node.classList.toggle('hint-match', !isHintStart && !isHintEnd && Boolean(hint?.match?.cells.includes(index)));
+    node.classList.toggle('hint-patch', Boolean(hint?.patches.includes(index)));
+    if (isHintStart) node.dataset.hint = swapDirections[hint.to - hint.from][0];
     else delete node.dataset.hint;
     node.setAttribute('aria-pressed', isSelected);
   });
+}
+
+function showHintMessage() {
+  const { from, to, match, triggered } = hint;
+  const [, direction] = swapDirections[to - from];
+  const { type, power } = game.board[from];
+  const piece = (power ? powers[power].name : tileNames[type]).toLowerCase();
+  const swipe = `Swipe the ${piece} ${direction}`;
+  let text = `${swipe} to set it off.`;
+  if (match) {
+    const pattern = match.direction === 'square' ? 'make a 2×2 square' : `match ${match.cells.length} in a ${match.direction}`;
+    const blast = triggered.length ? ` and fire the ${powers[triggered[0].power].name.toLowerCase()}` : '';
+    text = `${swipe} to ${pattern}${blast}.`;
+  }
+  const coords = index => `row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`;
+  setMessage(text, `Swap ${coords(from)} with ${coords(to)}.`);
 }
 
 function renderHud(remaining = game.remaining, score = game.score) {
@@ -242,14 +263,15 @@ function startLevel(level, focus = true, cached) {
   effects.replaceChildren();
   combo.textContent = '';
   combo.classList.remove('pop');
-  hinted = level === 1 && game.status === 'playing' && game.moves === game.level.moves
-    ? findHint(game.board, game.remaining) ?? [] : [];
+  hint = level === 1 && game.status === 'playing' && game.moves === game.level.moves
+    ? findHintPreview(game.board, game.remaining) : null;
   board.setAttribute('aria-label', game.level.shape
     ? `${game.level.shape}-shaped board, ${game.board.filter(Boolean).length} playable positions`
     : '7 by 7 puzzle board');
   const chapter = chapterForLevel(level);
   document.body.dataset.chapter = chapter.art;
   document.body.dataset.district = chapter.id;
+  document.body.style.setProperty('--play-scene', `url('${imagePath(getProgressScenes(progress, chapter).play)}')`);
   byId('level-number').textContent = `Level ${level}`;
   byId('level-title').textContent = game.level.title;
   byId('level-location').textContent = chapter.location;
@@ -257,12 +279,12 @@ function startLevel(level, focus = true, cached) {
   byId('goals-label').textContent = hasMarkers ? Object.keys(game.level.goals).length === 1 ? 'Clear the board' : 'Clear and collect' : 'Collect';
   const objective = byId('puzzle-objective');
   objective.hidden = !hasMarkers;
-  objective.textContent = clothLevel() ? 'Match over every stitched patch.' : 'Match or blast over each frosted patch.';
+  objective.textContent = clothLevel() ? 'Match or blast over each stitched patch.' : 'Match or blast over each frosted patch.';
   const openingTip = game.level.shape && game.moves === game.level.moves
     ? game.level.id === 4 ? 'Slide the firecracker. Match 2×2 to make another.' : 'Match 2×2 for a firecracker.'
     : defaultInstructions;
-  setMessage(game.status === 'lost' ? 'Round finished. Try the level again.'
-    : hinted.length ? 'Drag the glowing piece toward its neighbor.' : openingTip);
+  if (hint) showHintMessage();
+  else setMessage(game.status === 'lost' ? 'Round finished. Try the level again.' : openingTip);
   renderBoard(game.board);
   renderHud();
   updateControls();
@@ -289,23 +311,24 @@ function itemPhoto(item) {
   return imagePath(item.art);
 }
 
-function outfitPhoto(look, chapter, portrait = false) {
-  const description = portrait ? `Mei wearing ${look.name} in ${chapter.location}` : '';
-  const image = file => `<img ${portrait ? 'class="portrait-image"' : 'loading="lazy"'} src="${file}" alt="${description}" width="625" height="625">`;
+function outfitPhoto(look, chapter, scene) {
+  const description = scene ? `Mei wearing ${look.name}` : '';
+  const image = file => `<img ${scene ? '' : 'loading="lazy"'} src="${file}" alt="${description}" width="625" height="625">`;
   const starterInCentralBeijing = look.art === 'starter' && chapter.id === 'beijing-proper';
-  if (locationOutfits.has(look.art) && !starterInCentralBeijing) return image(imagePath(`mei-${chapter.art}-${look.art}`));
-  return `<div class="outfit-composite" style="--outfit-scene:url('${imagePath(chapter.backdrop)}')">${image(`./assets/mei-${look.art}.png`)}</div>`;
+  if (!scene && locationOutfits.has(look.art) && !starterInCentralBeijing) return image(imagePath(`mei-${chapter.art}-${look.art}`));
+  return `<div class="outfit-composite" style="--outfit-scene:url('${imagePath(scene?.art ?? chapter.backdrop)}')">${image(`./assets/mei-${look.art}.png`)}</div>`;
 }
 
 function portrait(chapter) {
   const avatar = getAvatar(progress);
   const look = getEquippedItem(progress, 'look') ?? defaultLook;
   const accessories = ['bag', 'shoes', 'jewelry'].map(slot => getEquippedItem(progress, slot)).filter(Boolean);
-  const lifestyle = ['car', 'home'].map(slot => getEquippedItem(progress, slot)).filter(Boolean);
+  const scenes = getProgressScenes(progress, chapter);
+  const lifestyle = [scenes.ride, scenes.home].filter(Boolean);
   const portraitContent = `<section class="panel portrait-panel" aria-label="Mei’s current look">
-    <div class="portrait-stage">
-      ${outfitPhoto(look, chapter, true)}
-      <span class="photo-label">${icon('pin')} ${chapter.location}</span>
+    <div class="portrait-stage${scenes.portrait.slot === 'car' ? ' with-ride' : ''}">
+      ${outfitPhoto(look, chapter, scenes.portrait)}
+      <span class="photo-label">${icon('pin')} ${scenes.portrait.name}</span>
       ${accessories.length ? `<div class="accessory-previews" aria-hidden="true">${accessories.map(item => `<img src="${itemPhoto(item)}" alt="" width="50" height="50">`).join('')}</div>` : ''}
     </div>
     <div class="portrait-caption">
@@ -531,6 +554,20 @@ function restartLevel() {
     <button type="button" class="button button-primary" data-action="confirm-restart">Restart round</button></div>`);
 }
 
+function unlockPreviews(level) {
+  const chapter = getChapter(progress);
+  const previews = ITEMS.filter(item => item.level === level).map(item => ({
+    name: item.name,
+    photo: item.slot === 'look' ? outfitPhoto(item, chapter) : `<img src="${itemPhoto(item)}" alt="">`,
+  }));
+  if (chapter.level === level + 1) {
+    previews.push({ name: chapter.name, photo: `<img src="${imagePath(chapter.backdrop)}" alt="">` });
+  }
+  return previews.length ? `<ul class="reward-previews" aria-label="New unlocks">${previews.map(({ name, photo }) =>
+    `<li><div class="reward-photo">${photo}</div><span>${name} unlocked</span></li>`
+  ).join('')}</ul>` : '';
+}
+
 function showOutcome() {
   if (!outcome) return;
   const number = game.level.id;
@@ -544,13 +581,15 @@ function showOutcome() {
   }
   const last = number === LEVELS.length;
   const shopReady = ITEMS.some(item => itemStatus(progress, item) === 'available');
+  const previews = outcome.firstWin ? unlockPreviews(number) : '';
   const reward = outcome.coins
     ? `<div class="modal-reward">${coin} +${outcome.coins.toLocaleString()} <span class="sr-only">Style Coins</span></div>`
     : '<p>Your best reward for this level is already in your wallet.</p>';
   openDialog(`<p class="eyebrow">Level ${number} complete</p><h2 id="dialog-title">${last ? 'Journey complete!' : 'Level cleared!'}</h2>
     <div>${starsMarkup(outcome.stars)}</div>${reward}
     ${outcome.supernovas ? '<p class="booster-progress">✷ Supernova earned</p>' : ''}
-    <p>${last ? `You’ve cleared all ${LEVELS.length} levels.` : shopReady ? 'Mei has an upgrade available in the wardrobe.' : 'All puzzle goals complete.'}</p>
+    ${last ? `<p>You’ve cleared all ${LEVELS.length} levels.</p>` : ''}
+    ${previews || (shopReady && !last ? '<p>Mei has an upgrade available in the wardrobe.</p>' : '')}
     <div class="modal-actions">
     <button type="button" class="button ${shopReady || last ? 'button-primary' : 'button-secondary'}" data-action="reward-wardrobe">${icon('hanger')} Visit wardrobe</button>
     ${last ? '<button type="button" class="button button-secondary" data-action="reward-journey">View journey</button>' : `<button type="button" class="button ${shopReady ? 'button-secondary' : 'button-primary'}" data-action="next">Play Level ${progress.unlockedLevel} ${icon('arrow')}</button>`}</div>`);
@@ -565,14 +604,14 @@ function showHelp() {
     ['prism', 'rose', 'Match 5 in a line', 'Clears the color it swaps with'],
   ];
   openDialog(`<h2 id="dialog-title">How to play</h2>
-    <p>Drag a piece into a neighbor to match three or more. Finish the goals before you run out of moves.</p>
+    <p>Swap two neighbors to line up 3 or more matching pieces in a row or column. Finish the goals before you run out of moves.</p>
     <h3 class="rules-title">Power pieces</h3>
-    <p>Slide a power piece to fire it. A blast can set off other power pieces.</p>
+    <p>Swipe a power piece to fire it, even without a match. A match or blast can also set one off. A firecracker bundle matches the piece on its badge.</p>
     <ul class="rules-powers">${powerGuide.map(([power, type, create, effect]) =>
       `<li>${gem(type, power)}<span><strong>${powers[power].name}</strong><small>${create} · ${effect}</small></span></li>`
     ).join('')}</ul>
     <ul class="modal-rules">
-      <li>Matches and blasts clear stitched cloth and frost. The pieces refill after every clear.</li>
+      <li>Match or blast the pieces on top of stitched cloth or frost to clear those patches.</li>
       <li>Losing a round costs one life. A life refills every 30 minutes.</li>
       <li>You can also tap two neighbors. On a keyboard, use arrow keys and Enter or Space.</li>
     </ul>
@@ -772,7 +811,8 @@ function fireSupernova() {
 async function animateRound(result, swap) {
   const previous = game;
   selected = null;
-  hinted = [];
+  if (hint) setMessage(defaultInstructions);
+  hint = null;
   renderSelection();
   busy = true;
   if (result.valid) saveRoundResult(result.game);
@@ -787,7 +827,7 @@ async function animateRound(result, swap) {
       if (!result.valid) {
         renderBoard(previous.board);
         animateSwap(from, to);
-        setMessage('Try a swap that lines up three pieces.');
+        setMessage(game.level.shape ? 'Match 3 in a line or 4 in a square.' : defaultInstructions);
         await pause(125);
         return;
       }
@@ -888,7 +928,10 @@ function choose(index) {
     return;
   }
   selected = selected === index ? null : index;
-  hinted = [];
+  if (hint && index !== hint.from && index !== hint.to) {
+    hint = null;
+    setMessage(defaultInstructions);
+  }
   renderSelection();
 }
 
@@ -919,13 +962,11 @@ board.addEventListener('keydown', event => {
 
 byId('hint-button').addEventListener('click', () => {
   if (busy || game.status !== 'playing') return;
-  const hint = findHint(game.board, game.remaining);
+  hint = findHintPreview(game.board, game.remaining);
   if (!hint) return;
   selected = null;
-  hinted = hint;
   renderSelection();
-  const coords = index => `row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`;
-  setMessage('Drag the glowing piece toward its neighbor.', `Swap ${coords(hint[0])} with ${coords(hint[1])}.`);
+  showHintMessage();
 });
 
 byId('restart-button').addEventListener('click', restartLevel);

@@ -14,19 +14,19 @@ export const AVATARS = [
 export const CHAPTERS = [
   {
     id: 'hutong-beginnings', name: 'Hutong Beginnings', level: 1, location: 'Beijing hutong', art: 'beijing',
-    backdrop: 'place-beijing',
+    backdrop: 'place-beijing', playBackdrop: 'play-beijing',
   },
   {
     id: 'beijing-proper', name: 'Beijing Proper', level: 26, location: 'Central Beijing', art: 'beijing',
-    backdrop: 'play-beijing-roofs',
+    backdrop: 'play-beijing-roofs', playBackdrop: 'play-beijing-roofs',
   },
   {
     id: 'new-york-nights', name: 'New York Nights', level: 170, location: 'New York City', art: 'new-york',
-    backdrop: 'place-new-york',
+    backdrop: 'place-new-york', playBackdrop: 'play-new-york',
   },
   {
     id: 'the-gold-coast', name: 'The Gold Coast', level: 310, location: 'Connecticut’s Gold Coast', art: 'gold-coast',
-    backdrop: 'place-gold-coast',
+    backdrop: 'place-gold-coast', playBackdrop: 'play-gold-coast',
   },
 ];
 
@@ -132,6 +132,11 @@ const inventory = [
     description: 'A charcoal wool overcoat and clean boots for cold days.',
   },
   {
+    id: 'honda-civic', name: 'Honda Civic', slot: 'car',
+    level: 90, cost: 650, art: 'honda-civic', accent: '#91a7c0',
+    description: 'Mei’s first car, a silver-blue sedan for fabric runs across Beijing.',
+  },
+  {
     id: 'designer-portfolio', name: 'Designer Portfolio', slot: 'bag',
     level: 95, cost: 410, art: 'portfolio', accent: '#96739c',
     description: 'A slim structured plum case sized for fashion drawings.',
@@ -167,6 +172,11 @@ const inventory = [
     description: 'Mei’s first custom plum suit, finished at Vale Atelier near the end of her Beijing chapter.',
   },
   {
+    id: 'honda-pilot', name: 'Honda Pilot', slot: 'car',
+    level: 175, cost: 1050, art: 'honda-pilot', accent: '#62758f',
+    description: 'A roomy graphite-blue SUV for garment racks and bolts of fabric.',
+  },
+  {
     id: 'manhattan-trench', name: 'Manhattan Trench', slot: 'look',
     level: 181, cost: 1050, art: 'city', accent: '#c29572',
     description: 'A camel trench and smart shoes for days between New York appointments.',
@@ -185,6 +195,11 @@ const inventory = [
     id: 'garment-district-loft', name: 'Garment District Loft', slot: 'home',
     level: 202, cost: 1450, art: 'loft', accent: '#c7ad9f',
     description: 'A light-filled workspace with a view over New York’s rooftops.',
+  },
+  {
+    id: 'land-rover-defender', name: 'Land Rover Defender', slot: 'car',
+    level: 210, cost: 1500, art: 'land-rover-defender', accent: '#9da88b',
+    description: 'A sage Defender 110 with a cream roof for weekend drives out of the city.',
   },
   {
     id: 'beijing-runway-look', name: 'New York Runway Look', slot: 'look',
@@ -359,6 +374,21 @@ export function chapterEndLevel(chapter) {
 
 export function getChapter(state) {
   return chapterForLevel(state.unlockedLevel);
+}
+
+export function getProgressScenes(state, chapter = getChapter(state)) {
+  const ride = getEquippedItem(state, 'car');
+  const home = getEquippedItem(state, 'home');
+  const localRide = ride?.chapter === chapter.id ? ride : null;
+  const localHome = home?.chapter === chapter.id ? home : null;
+  // The wardrobe is based at Mei's local home. Play highlights the later of the equipped milestones.
+  const playUpgrade = (localRide?.level ?? 0) > (localHome?.level ?? 0) ? localRide : localHome;
+  return {
+    ride,
+    home,
+    portrait: localHome ?? localRide ?? { name: chapter.location, art: chapter.backdrop },
+    play: playUpgrade?.art ?? chapter.playBackdrop,
+  };
 }
 
 export function itemStatus(state, itemOrId) {
