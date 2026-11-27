@@ -1,19 +1,20 @@
-import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js?v=3';
+import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
+import { createBicycleRun } from './bicycle-run.js?v=4';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js?v=8';
+} from './progression.js?v=9';
 import { avatarMarkup } from './avatar.js?v=3';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
-import { unlockAudio, releaseAudio, playSound } from './audio.js?v=2';
-import { icon } from './icons.js?v=2';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=3';
+import { icon } from './icons.js?v=3';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
 import {
   MAX_LIVES, LIFE_REFILL_HOURS, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
   lifeStatus, loseLife, rewardCharge, useCharge, setRound,
-} from './play-resources.js?v=4';
+} from './play-resources.js?v=6';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -62,6 +63,10 @@ let focusIndex = 0;
 let toastTimer;
 let comboTimer;
 let impactTimer;
+let armedBooster = null;
+let boosterTarget = null;
+let boosterDrag = null;
+let ignoreBoosterClick = false;
 
 const cells = Array.from({ length: SIZE * SIZE }, (_, index) => {
   const cell = document.createElement('button');
@@ -152,9 +157,15 @@ function renderResources() {
   byId('lives-clock').textContent = clock;
   byId('lives-button').setAttribute('aria-label', detail);
   byId('lives-button').title = detail;
-  byId('supernova-count').textContent = resources.supernovas;
-  byId('supernova-button').classList.toggle('is-ready', resources.supernovas > 0);
-  byId('supernova-button').setAttribute('aria-label', `Supernova, ${resources.supernovas} available`);
+  for (const [kind, name, count] of [
+    ['firecracker', 'Large Firecracker', resources.firecrackers],
+    ['supernova', 'Supernova', resources.supernovas],
+  ]) {
+    const button = byId(kind + '-button');
+    byId(kind + '-count').textContent = '×' + count;
+    button.setAttribute('aria-label', name + ', ' + count + ' available');
+    button.disabled = busy || game?.status !== 'playing' || count === 0;
+  }
   const countdown = byId('dialog-life-time');
   if (countdown) countdown.textContent = seconds ? `Next life in ${clock}.` : 'Lives full.';
   const retry = dialog.querySelector('[data-action="retry"]');
@@ -206,6 +217,8 @@ function renderBoard(colors) {
 
 function renderSelection() {
   const blastTargets = new Set(hint?.blasts?.flatMap(({ targets }) => targets));
+  const targets = boosterTarget === null || armedBooster !== 'firecracker'
+    ? [] : firecrackerArea(game.board, boosterTarget);
   cells.forEach((node, index) => {
     if (node.disabled) return;
     const isSelected = selected === index;
@@ -217,6 +230,8 @@ function renderSelection() {
     node.classList.toggle('hint-match', !isHintStart && !isHintEnd && Boolean(hint?.match?.cells.includes(index)));
     node.classList.toggle('hint-blast', blastTargets.has(index));
     node.classList.toggle('hint-patch', Boolean(hint?.patches.includes(index)));
+    node.classList.toggle('booster-target', targets.includes(index) || (armedBooster === 'supernova' && boosterTarget !== null));
+    node.classList.toggle('booster-center', index === boosterTarget);
     if (isHintStart) {
       const [arrow, direction] = swapDirections[hint.to - hint.from];
       node.dataset.hint = arrow;
@@ -272,6 +287,8 @@ function startLevel(level, focus = true, cached) {
   outcome = game.status === 'lost' ? { status: 'lost' } : null;
   if (!cached) updateResources(setRound(resources, game));
   selected = null;
+  armedBooster = null;
+  boosterTarget = null;
   focusIndex = game.board.findIndex(Boolean);
   gestures.cancel();
   clearTimeout(comboTimer);
@@ -280,12 +297,13 @@ function startLevel(level, focus = true, cached) {
   effects.replaceChildren();
   combo.textContent = '';
   combo.classList.remove('pop');
-  hint = level === 1 && game.status === 'playing' && game.moves === game.level.moves
+  hint = level === 1 && !game.level.legacyOpening && game.status === 'playing' && game.moves === game.level.moves
     ? findHintPreview(game.board, game.remaining) : null;
   board.setAttribute('aria-label', game.level.shape
     ? `${game.level.shape}-shaped board, ${game.board.filter(Boolean).length} playable positions`
     : '7 by 7 puzzle board');
   const chapter = chapterForLevel(level);
+  byId('bicycle-button').hidden = chapter.id !== CHAPTERS[0].id;
   document.body.dataset.chapter = chapter.art;
   document.body.dataset.district = chapter.id;
   byId('level-number').textContent = `Level ${level}`;
@@ -296,7 +314,9 @@ function startLevel(level, focus = true, cached) {
   const objective = byId('puzzle-objective');
   objective.hidden = !hasMarkers;
   objective.textContent = clothLevel() ? 'Match or blast over each stitched patch.' : 'Match or blast over each frosted patch.';
-  const openingTip = game.level.shape && game.moves === game.level.moves
+  const openingTip = game.level.legacyOpening && game.status === 'playing'
+    ? 'Tap Restart to try the easier layout for free.'
+    : game.level.shape && game.moves === game.level.moves
     ? game.level.id === 4 ? 'Slide the firecracker. Match 2×2 to make another.' : 'Match 2×2 for a firecracker.'
     : defaultInstructions;
   if (hint) showHintMessage();
@@ -312,8 +332,10 @@ function updateControls() {
   const finished = game.status !== 'playing';
   byId('hint-button').disabled = busy || finished;
   byId('restart-button').disabled = busy;
-  byId('supernova-button').disabled = busy || finished;
+  byId('supernova-button').disabled = busy || finished || !resources.supernovas;
+  byId('firecracker-button').disabled = busy || finished || !resources.firecrackers;
   byId('play-wardrobe').disabled = busy || (finished && !betweenRounds);
+  byId('bicycle-button').disabled = busy;
   board.setAttribute('aria-busy', busy);
   stage.querySelector('.finish-panel')?.remove();
   if (finished && !busy && !dialog.open) {
@@ -509,7 +531,10 @@ function showView(next, focus = true) {
   if (next === 'journey' && !betweenRounds) return;
   if (next === 'wardrobe' && (busy || (!activeRound && !betweenRounds))) return;
   const changed = view !== next;
-  if (changed && view === 'play') gestures.cancel();
+  if (changed && view === 'play') {
+    gestures.cancel();
+    cancelBooster();
+  }
   view = next;
   const playing = view === 'play';
   document.body.classList.toggle('view-play', playing);
@@ -648,22 +673,126 @@ function showLives(level) {
       : '<button type="button" class="button button-primary" data-action="close">Got it</button>'}</div>`);
 }
 
-function showSupernova() {
-  if (busy || game.status !== 'playing') return;
-  const count = resources.supernovas;
-  const stars = resources.earnedStars % STARS_PER_SUPERNOVA;
-  openDialog(`<p class="eyebrow">Booster · ${count} available</p><h2 id="dialog-title">Supernova</h2>
-    <p>Clear every piece and marked patch in one blast. The board refills and you keep your moves.</p>
-    <p class="booster-progress">${stars} / ${STARS_PER_SUPERNOVA} stars toward your next Supernova</p>
-    <p>Earn stars on first-time clears without a Supernova.</p>
-    <div class="modal-actions">${count
-      ? '<button type="button" class="button button-primary" data-action="use-supernova">Use Supernova</button><button type="button" class="button button-secondary" data-action="close">Save it</button>'
-      : '<button type="button" class="button button-primary" data-action="close">Got it</button>'}</div>`);
+const rideView = byId('bicycle-view');
+const puzzleSurfaces = [byId('main'), document.querySelector('.topbar')];
+const bicycle = createBicycleRun(rideView, {
+  sound,
+  onWin() {
+    updateResources({ ...resources, firecrackers: resources.firecrackers + 1 });
+  },
+  onExit() {
+    for (const surface of puzzleSurfaces) surface.inert = false;
+    document.body.classList.remove('view-ride');
+    byId('bicycle-button').focus({ preventScroll: true });
+  },
+});
+
+function openBicycleRun() {
+  if (busy || view !== 'play' || byId('bicycle-button').hidden) return;
+  cancelBooster();
+  gestures.cancel();
+  for (const surface of puzzleSurfaces) surface.inert = true;
+  document.body.classList.add('view-ride');
+  bicycle.open();
 }
+
+function cancelBooster() {
+  if (!armedBooster) return;
+  byId(armedBooster + '-button').setAttribute('aria-pressed', 'false');
+  armedBooster = null;
+  boosterTarget = null;
+  setMessage(defaultInstructions);
+  renderSelection();
+}
+
+function armBooster(kind) {
+  cancelBooster();
+  armedBooster = kind;
+  hint = null;
+  selected = null;
+  byId(kind + '-button').setAttribute('aria-pressed', 'true');
+  renderSelection();
+}
+
+function useBooster(index) {
+  if (busy || !armedBooster || game?.status !== 'playing') return;
+  const kind = armedBooster;
+  const result = kind === 'supernova' ? useSupernova(game) : useFirecracker(game, index);
+  if (!result.valid) return;
+  cancelBooster();
+  if (kind === 'supernova') {
+    usedSupernova = true;
+    resources = useCharge(resources);
+  } else {
+    resources = { ...resources, firecrackers: resources.firecrackers - 1 };
+  }
+  void animateRound(result);
+}
+
+const boosterTray = byId('board-boosters');
+const boosterGhost = document.createElement('div');
+boosterGhost.className = 'booster-ghost';
+boosterGhost.setAttribute('aria-hidden', 'true');
+boosterGhost.hidden = true;
+document.body.append(boosterGhost);
+
+boosterTray.addEventListener('pointerdown', event => {
+  const button = event.target.closest('[data-booster]:not(:disabled)');
+  if (!button || event.button !== 0 || event.isPrimary === false || boosterDrag) return;
+  ignoreBoosterClick = false;
+  boosterDrag = { id: event.pointerId, button, x: event.clientX, y: event.clientY, moved: false };
+  button.setPointerCapture(event.pointerId);
+});
+
+boosterTray.addEventListener('pointermove', event => {
+  if (boosterDrag?.id !== event.pointerId) return;
+  if (!boosterDrag.moved) {
+    if (Math.hypot(event.clientX - boosterDrag.x, event.clientY - boosterDrag.y) < 7) return;
+    boosterDrag.moved = true;
+    armBooster(boosterDrag.button.dataset.booster);
+    boosterGhost.replaceChildren(boosterDrag.button.firstElementChild.cloneNode(true));
+    boosterGhost.hidden = false;
+    setMessage('Drop on a tile to use this booster.');
+  }
+  boosterGhost.style.transform = 'translate(' + event.clientX + 'px,' + event.clientY + 'px) translate(-50%,-50%)';
+  const tile = tileIndex(document.elementFromPoint(event.clientX, event.clientY));
+  if (tile === boosterTarget) return;
+  boosterTarget = tile;
+  renderSelection();
+});
+
+function endBoosterDrag(event, drop) {
+  if (boosterDrag?.id !== event.pointerId) return;
+  const moved = boosterDrag.moved;
+  boosterDrag = null;
+  if (!moved) return;
+  ignoreBoosterClick = true;
+  boosterGhost.hidden = true;
+  const index = drop ? tileIndex(document.elementFromPoint(event.clientX, event.clientY)) : null;
+  if (index === null) cancelBooster();
+  else useBooster(index);
+}
+
+boosterTray.addEventListener('pointerup', event => endBoosterDrag(event, true));
+boosterTray.addEventListener('pointercancel', event => endBoosterDrag(event, false));
+boosterTray.addEventListener('lostpointercapture', event => endBoosterDrag(event, false));
+boosterTray.addEventListener('click', event => {
+  const button = event.target.closest('[data-booster]:not(:disabled)');
+  if (!button || (ignoreBoosterClick && event.detail > 0)) return;
+  const kind = button.dataset.booster;
+  if (armedBooster === kind) {
+    cancelBooster();
+    return;
+  }
+  armBooster(kind);
+  setMessage('Choose a tile, then tap it again to use the booster.');
+  if (event.detail === 0) focusTile(focusIndex, true);
+});
 
 function restartLevel() {
   if (busy || !game) return;
-  if (game.status !== 'playing' || (game.moves === game.level.moves && !usedSupernova)) {
+  cancelBooster();
+  if (game.status !== 'playing' || game.level.legacyOpening || (game.moves === game.level.moves && !usedSupernova)) {
     startLevel(game.level.id);
     return;
   }
@@ -913,19 +1042,9 @@ function finishRound() {
 }
 
 function applyMove(from, to, dragFraction = 0) {
-  if (busy || game.status !== 'playing') return;
+  if (busy || armedBooster || game.status !== 'playing') return;
   const result = playSwap(game, from, to);
   if (result.swappedBoard !== null) void animateRound(result, { from, to, dragFraction });
-}
-
-function fireSupernova() {
-  if (view !== 'play' || busy || !resources.supernovas || game.status !== 'playing') return;
-  const result = useSupernova(game);
-  if (!result.valid) return;
-  dialog.close();
-  usedSupernova = true;
-  resources = useCharge(resources);
-  void animateRound(result);
 }
 
 async function animateRound(result, swap) {
@@ -1015,7 +1134,7 @@ async function animateRound(result, swap) {
 }
 
 function tileIndex(element) {
-  const cell = element.closest('.tile');
+  const cell = element?.closest('.tile');
   return cell && !cell.disabled ? Number(cell.dataset.index) : null;
 }
 
@@ -1043,6 +1162,15 @@ function focusTile(index, moveFocus = false) {
 function choose(index) {
   if (busy || game.status !== 'playing') return;
   focusTile(index);
+  if (armedBooster) {
+    if (boosterTarget === index) useBooster(index);
+    else {
+      boosterTarget = index;
+      renderSelection();
+      setMessage('Tap the highlighted tile again to use the booster.');
+    }
+    return;
+  }
   if (selected !== null && tilesTouch(selected, index)) {
     void applyMove(selected, index);
     return;
@@ -1077,6 +1205,11 @@ board.addEventListener('click', event => {
 });
 
 board.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && armedBooster) {
+    event.preventDefault();
+    cancelBooster();
+    return;
+  }
   const direction = { ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0] }[event.key];
   if (!direction) return;
   event.preventDefault();
@@ -1087,6 +1220,7 @@ board.addEventListener('keydown', event => {
 
 byId('hint-button').addEventListener('click', () => {
   if (busy || game.status !== 'playing') return;
+  cancelBooster();
   hint = findHintPreview(game.board, game.remaining);
   if (!hint) return;
   selected = null;
@@ -1098,7 +1232,6 @@ byId('restart-button').addEventListener('click', restartLevel);
 byId('help-button').addEventListener('click', showHelp);
 byId('install-button').addEventListener('click', showInstallGuide);
 byId('lives-button').addEventListener('click', () => showLives());
-byId('supernova-button').addEventListener('click', showSupernova);
 dialog.addEventListener('close', () => {
   if (dialog.open || view !== 'play' || !game || game.status === 'playing') return;
   updateControls();
@@ -1174,8 +1307,8 @@ document.addEventListener('click', event => {
       }
       break;
     }
-    case 'use-supernova':
-      fireSupernova();
+    case 'bicycle-start':
+      openBicycleRun();
       break;
     case 'next':
       if (!betweenRounds) break;

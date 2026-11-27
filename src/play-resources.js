@@ -1,4 +1,4 @@
-import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=3';
+import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=4';
 
 export const MAX_LIVES = 3;
 export const LIFE_REFILL_HOURS = 2;
@@ -27,7 +27,7 @@ function normalizeRound(round) {
   if (!integerBetween(levelId, 1, LEVELS.length) || typeof round.boosted !== 'boolean') return null;
 
   if (!Array.isArray(game.board) || game.board.length !== SIZE * SIZE) return null;
-  const level = levelForSavedBoard(levelId, game.board);
+  const level = levelForSavedBoard(levelId, game.board, round.intro === true || game.level?.intro === true);
   if (!['playing', 'lost'].includes(game.status) ||
       !integerBetween(game.moves, 0, level.moves) ||
       (game.status === 'lost') !== (game.moves === 0) ||
@@ -78,6 +78,7 @@ function normalizeResources(value) {
     nextLifeAt,
     earnedStars: count(value?.earnedStars),
     supernovas: count(value?.supernovas),
+    firecrackers: count(value?.firecrackers),
     round: normalizeRound(value?.round),
   };
 }
@@ -105,6 +106,7 @@ export function savePlayResources(resources) {
     const storage = globalThis.localStorage;
     const round = state.round ? {
       boosted: state.round.boosted,
+      ...(state.round.game.level.intro && { intro: true }),
       game: { ...state.round.game, level: state.round.game.level.id },
     } : null;
     storage?.setItem(STORAGE_KEY, JSON.stringify({ ...state, round, version: SAVE_VERSION }));

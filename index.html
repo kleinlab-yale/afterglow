@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=15">
   <script type="module">
-    import('./src/app.js?v=13').catch(error => {
+    import('./src/app.js?v=17').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -70,7 +70,7 @@
             <div class="hud-goals"><span class="hud-label" id="goals-label">Clear the board</span><div class="goals" id="goals"></div></div>
             <div class="hud-score"><span class="hud-label">Score</span><strong id="score-count">0</strong></div>
           </div>
-          <p class="puzzle-objective" id="puzzle-objective">Clear the stitched cloth beneath every piece.</p>
+          <p class="puzzle-objective" id="puzzle-objective">Clear the stitched cloth in the center.</p>
         </div>
         <section class="puzzle-panel" aria-label="Match-three puzzle">
           <div class="puzzle-stage" id="puzzle-stage">
@@ -86,18 +86,28 @@
           </div>
         </section>
         <div class="puzzle-footer">
-          <div class="puzzle-controls">
-            <button type="button" class="supernova-button" id="supernova-button" aria-label="Supernova, 0 available" title="Supernova">
-              <span class="supernova-icon" aria-hidden="true">✷</span><span class="control-word">Supernova</span><strong id="supernova-count">0</strong>
+          <div class="board-boosters" id="board-boosters" role="group" aria-label="Puzzle boosters">
+            <button type="button" class="board-booster" data-booster="firecracker" id="firecracker-button" title="Large Firecracker" aria-pressed="false" disabled>
+              <img class="booster-art" src="./assets/piece-firecracker-bundle.png" alt="" draggable="false"><strong id="firecracker-count" aria-hidden="true">×0</strong>
             </button>
+            <button type="button" class="board-booster" data-booster="supernova" id="supernova-button" title="Supernova" aria-pressed="false" disabled>
+              <span class="booster-art booster-star" aria-hidden="true">✷</span><strong id="supernova-count" aria-hidden="true">×0</strong>
+            </button>
+          </div>
+          <div class="puzzle-controls">
             <button type="button" class="button button-quiet" id="hint-button" aria-label="Hint" title="Show a hint"><span data-icon="bulb"></span><span class="control-word">Hint</span></button>
             <button type="button" class="icon-button restart-button" id="restart-button" aria-label="Restart level" title="Restart level"><span data-icon="restart"></span><span class="control-word">Restart</span></button>
             <button type="button" class="icon-button rules-button" id="help-button" aria-label="How to play and power pieces" title="How to play"><span data-icon="help"></span><span class="control-word">Rules</span></button>
           </div>
           <div class="puzzle-help"><p id="game-message" role="status">Swap neighbors to match 3 in a row or column.</p></div>
-          <button type="button" class="button play-wardrobe-button" id="play-wardrobe" data-view="wardrobe" aria-controls="wardrobe-view" disabled>
-            <span data-icon="hanger"></span> Wardrobe &amp; Shop
-          </button>
+          <div class="puzzle-excursions">
+            <button type="button" class="button play-wardrobe-button" id="play-wardrobe" data-view="wardrobe" aria-controls="wardrobe-view" disabled>
+              <span data-icon="hanger"></span> Wardrobe &amp; Shop
+            </button>
+            <button type="button" class="button play-wardrobe-button ride-launch" id="bicycle-button" data-action="bicycle-start" aria-controls="bicycle-view" hidden>
+              <span data-icon="bicycle"></span> Bicycle Run
+            </button>
+          </div>
           <button type="button" class="button button-quiet install-button" id="install-button" aria-label="Add to Home Screen" hidden>
             <span data-icon="phone"></span> Home Screen
           </button>
@@ -145,6 +155,26 @@
 
     <footer class="page-footer" id="world-footer" hidden><span>Afterglow <span class="footer-dot">·</span> Playable prototype</span></footer>
   </main>
+
+  <section class="bicycle-view" id="bicycle-view" aria-label="Bicycle Run" hidden>
+    <canvas class="ride-track" tabindex="0" aria-label="Press Space or tap the street to throw a parcel"></canvas>
+    <img class="ride-rider" src="./assets/hutong-side-rider.png" alt="" draggable="false">
+    <header class="ride-hud">
+      <button type="button" class="ride-exit" id="ride-exit" aria-label="Return to puzzle">‹ <span>Puzzle</span></button>
+      <progress id="ride-progress" max="1" value="0" aria-label="Distance to the end of the ride"></progress>
+      <p class="ride-score"><output id="ride-parcels" aria-label="Parcels collected">0</output><span> / 5 parcels</span></p>
+    </header>
+    <div class="ride-play-hud">
+      <p id="ride-feedback" role="status"></p>
+      <button type="button" id="ride-throw" aria-label="Throw parcel">◈ <span>Throw</span></button>
+    </div>
+    <div class="ride-overlay">
+      <p class="ride-location">Beijing Hutong</p>
+      <h1 id="ride-result">Bicycle Run</h1>
+      <p id="ride-status" role="status"></p>
+      <button type="button" id="ride-action" class="ride-action">Start ride</button>
+    </div>
+  </section>
 
   <dialog class="modal" id="game-dialog" aria-labelledby="dialog-title">
     <div id="dialog-content"></div>

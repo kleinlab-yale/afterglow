@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js?v=3';
+import { createGame, findHint, findHintPreview, levelForSavedBoard, LEVELS, playSwap, SIZE, TILES, useFirecracker, useSupernova } from './engine.js?v=4';
 
 function fixture(level = 1) {
   const game = createGame(level);
@@ -16,13 +16,11 @@ test('all 365 rounds have a reproducible opening and a winning hint path', () =>
   equal(LEVELS.length, 365);
   for (const { id, title } of LEVELS) {
     let game = createGame(id);
-    const createdPowers = new Set();
-    const triggeredPowers = new Set();
-    let longestCascade = 0;
     deepEqual(game, createGame(id));
     if (id === 1) {
       equal(game.level.surface, 'fabric');
-      deepEqual(game.remaining, { frost: SIZE * SIZE });
+      deepEqual(game.remaining, { frost: 9 });
+      deepEqual(game.level.frost, [16, 17, 18, 23, 24, 25, 30, 31, 32]);
     }
     while (game.status === 'playing') {
       const hint = findHint(game.board, game.remaining);
@@ -34,27 +32,19 @@ test('all 365 rounds have a reproducible opening and a winning hint path', () =>
       equal(move.game.board.filter(cell => cell?.frost).length, move.game.remaining.frost ?? 0);
       for (const index of game.level.holes) equal(move.game.board[index], null);
       if (move.game.remaining.frost) ok(move.game.status !== 'won');
-      for (const step of move.steps) {
-        longestCascade = Math.max(longestCascade, step.cascade ?? 0);
-        for (const { power } of step.created) createdPowers.add(power);
-        for (const { power } of step.triggered) triggeredPowers.add(power);
-      }
       game = move.game;
     }
     equal(game.status, 'won', title);
-    ok(game.level.moves - game.moves >= 8, `Level ${id} has a substantial path`);
-    ok(game.moves >= 4, `Level ${id} allows mistakes`);
-    if (id === 1) {
-      ok(game.level.moves - game.moves >= 12);
-      ok(longestCascade > 1, 'Lantern Lane introduces a cascade');
-      ok(createdPowers.has('row'), 'Lantern Lane introduces a row beam');
-      ok(triggeredPowers.has('row'), 'Lantern Lane activates the row beam');
-    }
+    if (id > 10) ok(game.level.moves - game.moves >= 8, `Level ${id} has a substantial path`);
+    ok(game.moves >= (id <= 10 ? 12 : 4), `Level ${id} allows mistakes`);
   }
 });
 
 test('Supernova clears all 49 marked squares without consuming a move', () => {
-  const opening = createGame();
+  const game = createGame();
+  const level = levelForSavedBoard(1, game.board);
+  const opening = { ...game, level, moves: level.moves, remaining: level.goals,
+    board: game.board.map(cell => ({ ...cell, frost: true })) };
   const result = useSupernova(opening);
   equal(result.valid, true);
   equal(result.swappedBoard, null);
@@ -70,6 +60,22 @@ test('Supernova clears all 49 marked squares without consuming a move', () => {
   ok(cascades.every((step) => !step.supernova));
   equal(opening.remaining.frost, SIZE * SIZE);
   equal(useSupernova(result.game).valid, false);
+});
+
+test('an inventory firecracker clears a 3×3 area, chains with board powers and saves the move', () => {
+  const game = createGame();
+  const expected = [16, 17, 18, 23, 24, 25, 30, 31, 32];
+  game.board[24].power = 'row';
+  const result = useFirecracker(game, 24);
+  equal(result.valid, true);
+  equal(result.game.status, 'won');
+  equal(result.game.moves, game.moves);
+  const [blast] = result.steps;
+  deepEqual(blast.blasts[0], { source: 24, targets: expected });
+  ok(blast.triggered.some(({ index, power }) => index === 24 && power === 'row'));
+  ok(expected.every(index => blast.frostCleared.includes(index)));
+  equal(useFirecracker(createGame(4), 2).valid, false);
+  equal(useFirecracker(result.game, 24).valid, false);
 });
 
 test('shaped boards keep their gaps through swaps, falls, and Supernova', () => {
@@ -235,7 +241,10 @@ test('a blast triggers powers it hits and clears frost from board slots', () => 
 });
 
 test('a stalled board is reshuffled without moving the remaining frost', () => {
-  const opening = createGame(1, 194);
+  const gameWithSeed = createGame(1, 194);
+  const level = levelForSavedBoard(1, gameWithSeed.board);
+  const opening = { ...gameWithSeed, level, moves: level.moves, remaining: level.goals,
+    board: gameWithSeed.board.map(cell => ({ ...cell, frost: true })) };
   let game = { ...opening, remaining: { ...opening.remaining, rose: 1000 } };
   let shuffle;
   let previous;

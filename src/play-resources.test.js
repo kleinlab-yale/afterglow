@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=3';
+import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=4';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, lifeStatus, loadPlayResources, loseLife,
   rewardCharge, savePlayResources, setRound, useCharge,
 } from './play-resources.js';
 
 const MINUTE = 60_000;
-const fresh = () => ({ lives: MAX_LIVES, nextLifeAt: null, earnedStars: 0, supernovas: 0, round: null });
+const fresh = () => ({ lives: MAX_LIVES, nextLifeAt: null, earnedStars: 0, supernovas: 0, firecrackers: 0, round: null });
 
 test('three lives refill one at a time every two hours', () => {
   const start = 100_000_000;
@@ -61,9 +61,10 @@ test('in-flight and lost rounds use canonical levels and retain a complete snaps
     const opening = createGame(1);
     const result = playSwap(opening, ...findHint(opening.board, opening.remaining));
     assert.equal(result.game.status, 'playing');
-    const snapshot = setRound(loseLife(fresh()), result.game, true);
+    const snapshot = setRound({ ...loseLife(fresh()), firecrackers: 3 }, result.game, true);
     savePlayResources(snapshot);
     assert.equal(JSON.parse(saved).round.game.level, 1);
+    assert.equal(JSON.parse(saved).round.intro, true);
 
     const restored = loadPlayResources();
     assert.equal(restored.round.game.level, LEVELS[0]);
@@ -92,6 +93,15 @@ test('in-flight and lost rounds use canonical levels and retain a complete snaps
     saved = JSON.stringify({ ...legacy, lives: 5, nextLifeAt: null });
     const capped = loadPlayResources();
     assert.equal(capped.lives, 3);
+
+    const legacyLevel = levelForSavedBoard(1, opening.board);
+    const legacyGame = { ...opening, level: 1, moves: 26, remaining: legacyLevel.goals,
+      board: opening.board.map(cell => ({ ...cell, frost: true })) };
+    saved = JSON.stringify({ ...legacy, round: { game: legacyGame, boosted: false } });
+    const legacyRound = loadPlayResources().round;
+    assert.equal(legacyRound.game.level.legacyOpening, true);
+    assert.equal(legacyRound.game.moves, 26);
+    assert.equal(legacyRound.game.remaining.frost, 49);
     assert.equal(capped.nextLifeAt, null);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
@@ -124,7 +134,7 @@ test('shaped rounds and earlier square saves for the same level both resume', ()
   const square = createGame(1);
   const level = levelForSavedBoard(4, square.board);
   const old = setRound(fresh(), {
-    ...square, level, remaining: { ...level.goals },
+    ...square, level, moves: level.moves, remaining: { ...level.goals },
     board: square.board.map((cell, index) => ({ ...cell, frost: level.frost.includes(index) })),
   }).round.game;
   assert.equal(old.level.id, 4);

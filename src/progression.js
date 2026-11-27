@@ -1,4 +1,4 @@
-import { LEVELS } from './engine.js?v=3';
+import { LEVELS } from './engine.js?v=4';
 import { CHAPTERS, chapterForLevel } from './journey.js?v=1';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
 

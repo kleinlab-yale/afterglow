@@ -209,6 +209,32 @@ function schedule(event, detail) {
     case 'purchase':
       sparkle([783.99, 987.77, 1318.51], start, { spacing: .047, amount: .117, length: .23 });
       break;
+    case 'bicycle-bell':
+      tone(1540, start, .30, .09, { attack: .003 });
+      tone(2360, start, .15, .026, { attack: .003 });
+      tone(1540, start + .16, .24, .063, { attack: .003 });
+      break;
+    case 'bicycle-roll':
+      rush(start, .22, .038, 380, 565, { width: .9 });
+      rush(start + .04, .03, .018, 2860, 1900, { width: 1.7 });
+      rush(start + .087, .036, .014, 2430, 1650, { width: 1.3 });
+      break;
+    case 'bicycle-throw':
+      rush(start, .19, .13, 620, 2500, { width: .95 });
+      tone(315, start + .018, .13, .038, { end: 695 });
+      break;
+    case 'bicycle-missed':
+      rush(start, .13, .07, 1150, 410, { type: 'lowpass' });
+      tone(122, start, .11, .087, { end: 62 });
+      break;
+    case 'bicycle-delivered':
+      rush(start, .075, .078, 1500, 600);
+      tone(199, start, .086, .084, { wave: 'triangle', end: 89 });
+      sparkle([880, 1174.66], start + .045, { spacing: .06, amount: .075, length: .15 });
+      break;
+    case 'bicycle-finish':
+      sparkle([659.25, 783.99, 1046.5, 1318.51], start, { spacing: .065, amount: .091, length: .23 });
+      break;
   }
 }
 

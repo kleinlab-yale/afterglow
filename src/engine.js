@@ -49,25 +49,50 @@ const boardShapes = [
 
 const allSlots = Array.from({ length: CELL_COUNT }, (_, index) => index);
 
-function campaignLevel(id, shaped = true) {
+// Teach compact patch goals and single-color collection before combining objectives.
+const introductoryRounds = [
+  { moves: 34, goals: {}, patchRadius: 1 },
+  { moves: 34, goals: { mint: 8 } },
+  { moves: 34, goals: { gold: 7 }, patchRadius: 1 },
+  { moves: 34, goals: {}, patchRadius: 2 },
+  { moves: 34, goals: { rose: 9, mint: 9 } },
+  { moves: 35, goals: { violet: 11 }, patchRadius: 2 },
+  { moves: 36, goals: { mint: 12, blue: 12 } },
+  { moves: 35, goals: { gold: 11 }, patchRadius: 2 },
+  { moves: 34, goals: { blue: 11, rose: 11, mint: 11 } },
+  { moves: 34, goals: { orange: 13, violet: 12 }, patchRadius: 3 },
+];
+
+function campaignLevel(id, shaped = true, legacy = false) {
   const title = levelTitle(id);
-  if (id === 1 || id === CAMPAIGN_LENGTH) {
+  if ((id === 1 && legacy) || id === CAMPAIGN_LENGTH) {
     const first = id === 1;
     return {
       id, title, moves: first ? 27 : 39,
       goals: first ? { frost: CELL_COUNT } : { rose: 22, violet: 22, frost: CELL_COUNT },
       surface: first ? 'fabric' : 'frost',
+      ...(first && { legacyOpening: true }),
       frost: [...allSlots],
       holes: [],
     };
   }
 
   const difficulty = difficultyBands.findLastIndex(start => start <= id);
-  const { colors, patches, moves } = roundTypes[(id - 2) % roundTypes.length];
-  const pattern = patchPatterns[Math.floor(id / 3) % patchPatterns.length];
   const irregular = shaped && id >= 4 && (id % 4 === 0 || id % 11 === 6);
   const [shape, rows] = irregular ? boardShapes[(Math.floor((id - 4) / 4) + difficulty) % boardShapes.length] : [];
   const holes = rows ? allSlots.filter(index => rows[rowOf(index)][columnOf(index)] === '.') : [];
+  if (!legacy && introductoryRounds[id - 1]) {
+    const { moves, goals, patchRadius } = introductoryRounds[id - 1];
+    const frost = patchRadius === undefined ? [] : allSlots.filter(index => !holes.includes(index) && (
+      patchRadius === 1
+        ? Math.max(Math.abs(rowOf(index) - 3), Math.abs(columnOf(index) - 3)) <= 1
+        : Math.abs(rowOf(index) - 3) + Math.abs(columnOf(index) - 3) <= patchRadius
+    ));
+    return { id, title, moves, goals: frost.length ? { ...goals, frost: frost.length } : { ...goals },
+      frost, holes, shape, surface: frost.length ? 'fabric' : null, intro: true };
+  }
+  const { colors, patches, moves } = roundTypes[(id - 2) % roundTypes.length];
+  const pattern = patchPatterns[Math.floor(id / 3) % patchPatterns.length];
   const frost = patches ? allSlots.filter(index => !holes.includes(index) && pattern(rowOf(index), columnOf(index))) : [];
   const colorStart = (id + Math.floor(id / TILES.length)) % TILES.length;
   const goals = Object.fromEntries(Array.from({ length: colors }, (_, index) => {
@@ -85,6 +110,7 @@ function campaignLevel(id, shaped = true) {
     holes,
     shape,
     surface: frost.length ? (difficulty < 2 ? 'fabric' : 'frost') : null,
+    ...(legacy && id <= introductoryRounds.length && { legacyOpening: true }),
   };
 }
 
@@ -117,9 +143,11 @@ const shapedOpenings = [
 
 export const LEVELS = Array.from({ length: CAMPAIGN_LENGTH }, (_, index) => campaignLevel(index + 1));
 
-export function levelForSavedBoard(id, board) {
+export function levelForSavedBoard(id, board, intro = false) {
   const level = LEVELS[id - 1];
-  if (level.holes.length && board.every(cell => cell !== null)) return campaignLevel(id, false);
+  const shaped = !level.holes.length || board.some(cell => cell === null);
+  const legacy = level.intro && !intro;
+  if (legacy || !shaped) return campaignLevel(id, shaped, legacy);
   return level;
 }
 
@@ -243,7 +271,7 @@ function blastCells(board, index, { type } = {}) {
     case 'column':
       return Array.from({ length: SIZE }, (_, offset) => offset * SIZE + column);
     case 'burst':
-      return [...indexes].filter((cell) => Math.abs(rowOf(cell) - row) <= 1 && Math.abs(columnOf(cell) - column) <= 1);
+      return firecrackerArea(board, index);
     case 'firecracker':
       return [...indexes].filter((cell) => Math.abs(rowOf(cell) - row) + Math.abs(columnOf(cell) - column) <= 1);
     case 'prism': {
@@ -253,6 +281,12 @@ function blastCells(board, index, { type } = {}) {
     default:
       return [];
   }
+}
+
+export function firecrackerArea(board, center) {
+  const row = rowOf(center);
+  const column = columnOf(center);
+  return allSlots.filter(index => board[index] && Math.abs(rowOf(index) - row) <= 1 && Math.abs(columnOf(index) - column) <= 1);
 }
 
 function hitsFor(board, groups, preferred, activations) {
@@ -270,6 +304,13 @@ function hitsFor(board, groups, preferred, activations) {
 
   const triggered = [];
   const blasts = [];
+  for (const [index, activation] of activations) {
+    if (!activation.inventoryBurst) continue;
+    const targets = firecrackerArea(board, index);
+    triggered.push({ index, power: 'burst' });
+    blasts.push({ source: index, targets });
+    targets.forEach(target => hit.add(target));
+  }
   // Set iteration includes cells added by a blast, so each power chains at most once.
   for (const cell of hit) {
     if (!board[cell].power) continue;
@@ -494,6 +535,16 @@ export function playSwap(game, from, to) {
 export function useSupernova(game) {
   if (game.status !== 'playing') return { valid: false, game, steps: [], swappedBoard: null };
   const result = resolveBoard(game, game.board, game.moves, { supernova: true });
+  return { ...result, valid: true, swappedBoard: null };
+}
+
+export function useFirecracker(game, center) {
+  if (game.status !== 'playing' || !Number.isInteger(center) || !game.board[center]) {
+    return { valid: false, game, steps: [], swappedBoard: null };
+  }
+  const result = resolveBoard(game, game.board, game.moves, {
+    activations: new Map([[center, { inventoryBurst: true }]]),
+  });
   return { ...result, valid: true, swappedBoard: null };
 }
 

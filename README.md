@@ -22,7 +22,7 @@ Run `npm test` to check the puzzle engine, wardrobe progression, and play resour
 
 Fishdom combines limited-move match-3 objectives and power-ups with aquarium decoration. Playrix documents a default pool of five lives with 30-minute refills and a Lightning combination that clears all pieces and the first layer of obstacles. AFTERGLOW applies the puzzle-and-customization loop to Mei’s wardrobe and gives her campaign its own earned board clear. [Playrix level guide](https://playrix.helpshift.com/hc/en/4-fishdom/faq/15764-match-3-levels/), [Fishdom App Store listing](https://apps.apple.com/us/app/fishdom/id664575829), [Lives](https://playrix.helpshift.com/hc/en/4-fishdom/faq/15769-lives/), [Lightning](https://playrix.helpshift.com/hc/en/4-fishdom/faq/106-lightning/).
 
-1. **Clear the cloth in Lantern Lane.** The opening puzzle gives you 27 moves to clear all 49 stitched patches. Match pieces over cloth or hit it with a power move. The pieces refill after every match, and the cloth marks show what still needs clearing. Later levels vary the collection and obstacle goals.
+1. **Clear the cloth in Lantern Lane.** The opening puzzle gives you 34 moves to clear nine stitched patches in the center. Match pieces over cloth or hit it with a power move. The first ten levels introduce color collection, shaped boards, and combined goals in stages.
 2. **Make small upgrades early.** The first clear awards 24–32 Style Coins and unlocks Fresh Patches, an 18-coin repair for Mei’s existing jacket. A fabric hair tie, replacement laces, a utility tote, and simple cotton layers follow before tailored clothing enters the wardrobe.
 3. **Build toward New York.** Six chapters span 365 levels and 43 upgrades, including 12 outfits, 24 accessories, five rides, and two properties. At about one clear a day, the Skyline Gala takes roughly a year to reach.
 
@@ -36,6 +36,8 @@ Fishdom combines limited-move match-3 objectives and power-ups with aquarium dec
 | New York Nights | New York City | 335–365 | Sapphire Drops after Level 340 and the Skyline Gala at Level 365 |
 
 You start with three lives. Losing a round or restarting one you’ve played spends a life. One life refills every two hours. At zero lives, wait for the next one before starting another round.
+
+Open **Bicycle Run** from a Beijing Hutong puzzle. Time your throws to land parcels on lit doorsteps as the street scrolls past. Deliver five parcels to earn a Large Firecracker. Booster icons beside the puzzle show how many you have. Drag a firecracker onto a tile to clear a 3 × 3 area without spending a move.
 
 Selected levels use fan, lantern, arch, or ribbon layouts. Match a 2×2 block on a shaped board for a firecracker that pops the pieces above, below, and on either side. Match four across for a row beam or four down for a column beam. An intersecting match makes a firecracker bundle that clears a 3×3 area, and five in a line makes a prism that clears a color. Slide a power piece toward a neighbor to fire it. A blast that hits another power piece sets off a chain. Earn one Supernova for every 24 stars from first-time clears where you didn’t use one. Fire it to clear every playable piece and marked patch without spending a move.
 
