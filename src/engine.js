@@ -371,7 +371,7 @@ export function findHintPreview(board, remaining = {}) {
       const activations = powerActivations(swapped, from, to);
       if (!groups.length && !activations.size) continue;
 
-      const { hit, created, triggered } = hitsFor(swapped, groups, [to, from], activations);
+      const { hit, created, triggered, blasts } = hitsFor(swapped, groups, [to, from], activations);
       const collect = { ...remaining };
       let value = hit.size + created.size * 5;
       for (const index of hit) {
@@ -388,7 +388,7 @@ export function findHintPreview(board, remaining = {}) {
         }
       }
       if (value > bestValue) {
-        best = { from, to, groups, hit, triggered };
+        best = { from, to, groups, hit, triggered, blasts };
         bestValue = value;
       }
     }
@@ -405,7 +405,10 @@ export function findHintPreview(board, remaining = {}) {
   const destinationRuns = runs.filter(run => run.cells.includes(to));
   const match = directPower ? null : destinationRuns.find(run => run.direction !== 'square') ?? destinationRuns[0];
 
-  return { from, to, match, triggered: best.triggered, patches: [...best.hit].filter(index => board[index].frost) };
+  return {
+    from, to, match, triggered: best.triggered, blasts: best.blasts,
+    patches: [...best.hit].filter(index => board[index].frost),
+  };
 }
 
 function containsMove(board) {

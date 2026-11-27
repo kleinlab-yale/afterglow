@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js';
+import { createGame, findHint, findHintPreview, LEVELS, playSwap, SIZE, TILES, useSupernova } from './engine.js?v=2';
 
 function fixture(level = 1) {
   const game = createGame(level);
@@ -118,9 +118,29 @@ test('the Blue Courtyard hint points the coin into its match with the bundle', (
   const hint = findHintPreview(game.board, game.remaining);
   deepEqual(hint, {
     from: 46, to: 39, match: { cells: [38, 39, 40], direction: 'row' },
-    triggered: [{ index: 38, power: 'burst' }], patches: [45],
+    triggered: [{ index: 38, power: 'burst' }],
+    blasts: [{ source: 38, targets: [30, 31, 32, 37, 38, 39, 44, 45, 46] }], patches: [45],
   });
   equal(playSwap(game, hint.from, hint.to).game.status, 'won');
+});
+
+test('sliding a column beam into an identical piece previews its destination column', () => {
+  const game = fixture();
+  const from = 21;
+  const to = 22;
+  game.board[from].power = 'column';
+  game.board[to].type = game.board[from].type;
+  game.board[1].frost = true;
+  game.remaining = { frost: 1 };
+
+  const hint = findHintPreview(game.board, game.remaining);
+  equal(hint.from, from);
+  equal(hint.to, to);
+  equal(hint.match, null);
+  deepEqual(hint.blasts, [{ source: to, targets: [1, 8, 15, 22, 29, 36, 43] }]);
+  const swap = playSwap(game, from, to);
+  deepEqual(swap.steps[0].blasts, hint.blasts);
+  equal(swap.game.status, 'won');
 });
 
 test('non-adjacent and nonmatching swaps preserve the turn', () => {

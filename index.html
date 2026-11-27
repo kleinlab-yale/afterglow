@@ -26,8 +26,16 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=4">
-  <script type="module" src="./src/app.js?v=5"></script>
+  <link rel="stylesheet" href="./styles.css?v=6">
+  <script type="module">
+    import('./src/app.js?v=7').catch(error => {
+      console.error('Afterglow failed to start', error);
+      const retry = document.getElementById('retry-load');
+      retry.querySelector('button').addEventListener('click', () => window.location.reload());
+      document.getElementById('game-message').textContent = '';
+      retry.hidden = false;
+    });
+  </script>
 </head>
 <body class="view-play" data-chapter="beijing">
   <header class="topbar">
@@ -69,6 +77,12 @@
             <div class="board" id="board" role="group" aria-label="7 by 7 puzzle board"></div>
             <div class="board-effects" id="board-effects" aria-hidden="true"></div>
             <div class="combo-callout" id="combo-callout" aria-hidden="true"></div>
+            <div class="board-load-error" id="retry-load" hidden>
+              <div>
+                <p role="alert">The game board couldn’t load.</p>
+                <button type="button" class="button button-primary">Reload game</button>
+              </div>
+            </div>
           </div>
         </section>
         <div class="puzzle-footer">

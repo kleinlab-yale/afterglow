@@ -1,4 +1,4 @@
-import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js';
+import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=2';
 
 export const MAX_LIVES = 5;
 export const STARS_PER_SUPERNOVA = 24;

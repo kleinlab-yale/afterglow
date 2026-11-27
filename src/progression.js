@@ -1,4 +1,4 @@
-import { LEVELS } from './engine.js';
+import { LEVELS } from './engine.js?v=2';
 
 export const LEVEL_COUNT = LEVELS.length;
 

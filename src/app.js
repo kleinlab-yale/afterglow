@@ -1,9 +1,9 @@
-import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js';
+import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova } from './engine.js?v=2';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js?v=3';
+} from './progression.js?v=4';
 import { unlockAudio, releaseAudio, playSound } from './audio.js?v=2';
 import { icon } from './icons.js?v=2';
 import { bindBoardGestures } from './gestures.js?v=2';
@@ -11,7 +11,7 @@ import { showLightning } from './lightning.js';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
   lifeStatus, loseLife, rewardCharge, useCharge, setRound,
-} from './play-resources.js';
+} from './play-resources.js?v=2';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -117,6 +117,7 @@ function sound(event, detail) {
 
 function setMessage(text, spokenText = '') {
   message.textContent = text;
+  message.classList.toggle('is-hint', Boolean(spokenText));
   if (spokenText) {
     const content = document.createElement('span');
     content.className = 'sr-only';
@@ -199,6 +200,7 @@ function renderBoard(colors) {
 }
 
 function renderSelection() {
+  const blastTargets = new Set(hint?.blasts?.flatMap(({ targets }) => targets));
   cells.forEach((node, index) => {
     if (node.disabled) return;
     const isSelected = selected === index;
@@ -208,9 +210,16 @@ function renderSelection() {
     node.classList.toggle('hint-from', isHintStart);
     node.classList.toggle('hint-to', isHintEnd);
     node.classList.toggle('hint-match', !isHintStart && !isHintEnd && Boolean(hint?.match?.cells.includes(index)));
+    node.classList.toggle('hint-blast', blastTargets.has(index));
     node.classList.toggle('hint-patch', Boolean(hint?.patches.includes(index)));
-    if (isHintStart) node.dataset.hint = swapDirections[hint.to - hint.from][0];
-    else delete node.dataset.hint;
+    if (isHintStart) {
+      const [arrow, direction] = swapDirections[hint.to - hint.from];
+      node.dataset.hint = arrow;
+      node.dataset.hintDirection = direction;
+    } else {
+      delete node.dataset.hint;
+      delete node.dataset.hintDirection;
+    }
     node.setAttribute('aria-pressed', isSelected);
   });
 }
@@ -220,15 +229,18 @@ function showHintMessage() {
   const [, direction] = swapDirections[to - from];
   const { type, power } = game.board[from];
   const piece = (power ? powers[power].name : tileNames[type]).toLowerCase();
-  const swipe = `Swipe the ${piece} ${direction}`;
-  let text = `${swipe} to set it off.`;
+  const action = selected === null ? `Slide the ${piece} one space ${direction}` : 'Tap the other gold-outlined piece';
+  let effect = `fire the ${piece}`;
   if (match) {
     const pattern = match.direction === 'square' ? 'make a 2×2 square' : `match ${match.cells.length} in a ${match.direction}`;
     const blast = triggered.length ? ` and fire the ${powers[triggered[0].power].name.toLowerCase()}` : '';
-    text = `${swipe} to ${pattern}${blast}.`;
+    effect = `${pattern}${blast}`;
+  } else if (power === 'row' || power === 'column') {
+    const line = power === 'row' ? Math.floor(to / SIZE) : to % SIZE;
+    effect = `clear ${power} ${line + 1}`;
   }
   const coords = index => `row ${Math.floor(index / SIZE) + 1}, column ${index % SIZE + 1}`;
-  setMessage(text, `Swap ${coords(from)} with ${coords(to)}.`);
+  setMessage(`${action} to ${effect}.`, `Swap ${coords(from)} with ${coords(to)}.`);
 }
 
 function renderHud(remaining = game.remaining, score = game.score) {
@@ -597,8 +609,8 @@ function showOutcome() {
 
 function showHelp() {
   const powerGuide = [
-    ['row', 'violet', 'Match 4 across', 'Clears the row it lands in'],
-    ['column', 'blue', 'Match 4 down', 'Clears the column it lands in'],
+    ['row', 'violet', 'Match 4 across', 'Clears left to right in the row it lands in'],
+    ['column', 'blue', 'Match 4 down', 'Clears top to bottom in the column it lands in'],
     ['firecracker', 'rose', 'Match 2 × 2 on a shaped board', 'Pops its four neighbors'],
     ['burst', 'orange', 'Match in a T or L', 'Clears a 3 × 3 area'],
     ['prism', 'rose', 'Match 5 in a line', 'Clears the color it swaps with'],
@@ -606,11 +618,12 @@ function showHelp() {
   openDialog(`<h2 id="dialog-title">How to play</h2>
     <p>Swap two neighbors to line up 3 or more matching pieces in a row or column. Finish the goals before you run out of moves.</p>
     <h3 class="rules-title">Power pieces</h3>
-    <p>Swipe a power piece to fire it, even without a match. A match or blast can also set one off. A firecracker bundle matches the piece on its badge.</p>
+    <p>Slide a power piece one space to fire it, even without a match. A match or blast can also set one off. A firecracker bundle matches the piece on its badge.</p>
     <ul class="rules-powers">${powerGuide.map(([power, type, create, effect]) =>
       `<li>${gem(type, power)}<span><strong>${powers[power].name}</strong><small>${create} · ${effect}</small></span></li>`
     ).join('')}</ul>
     <ul class="modal-rules">
+      <li>The gold hint arrow shows where to move. Blue squares show what the blast will hit.</li>
       <li>Match or blast the pieces on top of stitched cloth or frost to clear those patches.</li>
       <li>Losing a round costs one life. A life refills every 30 minutes.</li>
       <li>You can also tap two neighbors. On a keyboard, use arrow keys and Enter or Space.</li>
@@ -927,10 +940,15 @@ function choose(index) {
     void applyMove(selected, index);
     return;
   }
+  const previousPower = game.board[selected]?.power;
   selected = selected === index ? null : index;
-  if (hint && index !== hint.from && index !== hint.to) {
-    hint = null;
-    setMessage(defaultInstructions);
+  const dismissedHint = hint && index !== hint.from && index !== hint.to;
+  if (dismissedHint) hint = null;
+  if (hint) showHintMessage();
+  else {
+    const power = game.board[selected]?.power;
+    if (power) setMessage(`Tap a neighboring piece to fire the ${powers[power].name.toLowerCase()}.`);
+    else if (dismissedHint || previousPower) setMessage(defaultInstructions);
   }
   renderSelection();
 }

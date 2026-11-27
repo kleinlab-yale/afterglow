@@ -445,6 +445,7 @@ h1 {
 .tile.selected::after {
   content: "";
   position: absolute;
+  z-index: 2;
   inset: 4%;
   border: 1px solid #fff3ca;
   border-radius: 50%;
@@ -465,22 +466,33 @@ h1 {
   from { transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0); }
   to { transform: translate3d(0,0,0); }
 }
-.tile.hint-from { z-index: 1; }
+.tile.hint-blast {
+  border-radius: 10px;
+  background: #58c8e44d;
+  box-shadow: inset 0 0 0 1px #a9f4ffc4, inset 0 0 9px #7be1fd55;
+}
+.tile.hint-from { box-shadow: inset 0 0 0 2px #ffeaa0; }
+.tile.hint-from:not(.swipe-source, .swipe-target) { z-index: 2; }
 .tile.hint-from:not(.swipe-source, .swipe-target) .gem { animation: hint-pulse 1.15s ease-in-out infinite; }
+.tile[data-hint-direction="left"] { --hint-x: calc(var(--gap) / -2); }
+.tile[data-hint-direction="right"] { --hint-x: calc(100% + var(--gap) / 2); }
+.tile[data-hint-direction="up"] { --hint-y: calc(var(--gap) / -2); }
+.tile[data-hint-direction="down"] { --hint-y: calc(100% + var(--gap) / 2); }
 .tile.hint-from::after {
   content: attr(data-hint);
   position: absolute;
   display: grid;
   place-items: center;
-  right: 1px;
-  top: 1px;
-  width: clamp(14px,3vw,23px);
+  inset: var(--hint-y, 50%) auto auto var(--hint-x, 50%);
+  translate: -50% -50%;
+  width: clamp(19px, 5vmin, 31px);
   aspect-ratio: 1;
+  border: 1px solid #fff6db;
   border-radius: 50%;
   background: #ffeaa0;
   color: #473018;
   box-shadow: 0 1px 6px #191025b0, inset 0 1px #fff8dc;
-  font-size: clamp(12px,2.4vw,18px);
+  font-size: clamp(14px, 4vmin, 23px);
   font-weight: 900;
   line-height: 1;
   pointer-events: none;
@@ -491,7 +503,7 @@ h1 {
   position: absolute;
   inset: 3%;
   border: 2px solid #ffeaa0;
-  border-radius: 50%;
+  border-radius: inherit;
   box-shadow: 0 0 5px #1b1029;
   pointer-events: none;
 }
@@ -578,6 +590,26 @@ h1 {
 }
 .power-mark.prism { width: auto; inset: 0; border: 0; background: none; box-shadow: none; color: #732eb1; text-shadow: 0 0 5px white; }
 .power-mark.burst { background: var(--tile-image) center / 88% no-repeat, #3b2547; }
+.gem.is-row { --beam-color: #eabaff; --beam-dark: #452253; }
+.gem.is-column { --beam-color: #9ff3ff; --beam-dark: #173e52; }
+.gem:is(.is-row, .is-column) {
+  border-radius: 23%;
+  background-color: #140e2b8c;
+  box-shadow: inset 0 0 0 1.5px var(--beam-color), 0 0 7px var(--beam-color);
+}
+.power-mark:is(.row, .column) {
+  aspect-ratio: auto;
+  border: 1px solid #fff6ff;
+  border-radius: 5px;
+  background: var(--beam-color);
+  color: var(--beam-dark);
+  text-shadow: none;
+  box-shadow: 0 0 6px var(--beam-color);
+}
+.power-mark.row { inset: auto 9% 1%; width: auto; height: 26%; }
+.power-mark.column { inset: 9% auto 9% 1%; width: 26%; }
+.tile[data-hint-direction="left"] .power-mark.column { left: auto; right: 1%; }
+.tile[data-hint-direction="down"] .power-mark.row { top: 1%; bottom: auto; }
 .tile.power-created .power-mark { animation: power-minted .42s cubic-bezier(.1,.75,.2,1) both; }
 @keyframes power-minted {
   0% { scale: .4; opacity: .4; }
@@ -721,6 +753,14 @@ h1 {
 }
 .puzzle-help { display: flex; gap: 8px; align-items: center; }
 .puzzle-help p { color: #f6e3ed; font-size: 11px; font-weight: 650; line-height: 1.35; }
+.puzzle-help .is-hint {
+  padding: 5px 7px;
+  border: 1px solid #ffeaa087;
+  border-radius: 8px;
+  background: #26172df2;
+  color: #fff3ce;
+  font-weight: 800;
+}
 .puzzle-controls { display: flex; align-items: center; gap: 6px; }
 .puzzle-controls :is(.supernova-button,.button,.icon-button) {
   min-height: 44px;
@@ -971,6 +1011,7 @@ h1 {
 }
 .rules-powers .gem { width: 35px; height: 35px; }
 .rules-powers .power-mark { font-size: 19px; }
+.rules-powers .power-mark:is(.row, .column) { font-size: 12px; }
 .rules-powers strong { display: block; color: #fff1ff; font-size: 12px; font-weight: 850; }
 .rules-powers small { display: block; margin-top: 2px; color: #e2cdeb; font-size: 11px; line-height: 1.3; }
 .view-play .modal {
@@ -986,8 +1027,11 @@ h1 {
 .view-play .modal .stars .empty { color: #b29cc1; }
 .view-play .modal .button-secondary { color: #f6eaff; background: #563b70; border-color: #d5adf863; }
 .view-play .modal .button-secondary:hover { background: #694784; border-color: #e9c6ffad; }
-.finish-panel { display: grid; place-items: center; position: absolute; z-index: 6; inset: 0; background: #29154799; }
+.finish-panel,
+.board-load-error { display: grid; place-items: center; position: absolute; z-index: 6; inset: 0; background: #29154799; }
 .finish-panel .button { padding-inline: 20px; }
+.board-load-error { padding: 16px; text-align: center; }
+.board-load-error .button { margin-top: 10px; }
 .toast {
   z-index: 9;
   position: fixed;
