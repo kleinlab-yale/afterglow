@@ -759,6 +759,16 @@ h1 {
   color: #fff1eb;
   text-shadow: 0 1px 3px #15091b, 0 0 8px #1d111eaa;
 }
+.play-wardrobe-button {
+  min-height: 44px;
+  padding: 7px 10px;
+  color: #fff0dc;
+  background: #36203de6;
+  border-color: #d7a6bd91;
+}
+.play-wardrobe-button:not(:disabled):hover { background: #573457; border-color: #ffcfb8; }
+.play-wardrobe-button:disabled { color: #e0c6d6; background: #36283b; border-color: #957c8d; opacity: .65; }
+.play-wardrobe-button svg { flex: none; }
 .puzzle-help { display: flex; gap: 8px; align-items: center; }
 .puzzle-help p { color: #f6e3ed; font-size: 11px; font-weight: 650; line-height: 1.35; }
 .puzzle-help .is-hint {
@@ -1200,6 +1210,7 @@ h1 {
   .hud-label { font-size: clamp(7px, .85vw, 10px); }
   .puzzle-stage { --stage-padding: clamp(5px, 1.05vh, 12px); }
   .puzzle-footer { justify-items: stretch; padding: 6px; }
+  .play-wardrobe-button { font-size: clamp(10px, 1.3vw, 13px); padding-inline: 6px; }
   .puzzle-controls { display: grid; gap: 4px; }
   .puzzle-controls :is(.supernova-button, .icon-button) .control-word { display: inline; }
   .puzzle-controls :is(.supernova-button, .button, .icon-button) {

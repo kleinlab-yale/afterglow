@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
   <script type="module">
-    import('./src/app.js?v=11').catch(error => {
+    import('./src/app.js?v=12').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -95,6 +95,9 @@
             <button type="button" class="icon-button rules-button" id="help-button" aria-label="How to play and power pieces" title="How to play"><span data-icon="help"></span><span class="control-word">Rules</span></button>
           </div>
           <div class="puzzle-help"><p id="game-message" role="status">Swap neighbors to match 3 in a row or column.</p></div>
+          <button type="button" class="button play-wardrobe-button" id="play-wardrobe" data-view="wardrobe" aria-controls="wardrobe-view" disabled>
+            <span data-icon="hanger"></span> Wardrobe &amp; Shop
+          </button>
           <button type="button" class="button button-quiet install-button" id="install-button" aria-label="Add to Home Screen" hidden>
             <span data-icon="phone"></span> Home Screen
           </button>

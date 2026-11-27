@@ -285,7 +285,6 @@ function startLevel(level, focus = true, cached) {
   const chapter = chapterForLevel(level);
   document.body.dataset.chapter = chapter.art;
   document.body.dataset.district = chapter.id;
-  document.body.style.setProperty('--play-scene', `url('${imagePath(getProgressScenes(progress, chapter).play)}')`);
   byId('level-number').textContent = `Level ${level}`;
   byId('level-title').textContent = game.level.title;
   byId('level-location').textContent = chapter.location;
@@ -311,6 +310,7 @@ function updateControls() {
   byId('hint-button').disabled = busy || finished;
   byId('restart-button').disabled = busy;
   byId('supernova-button').disabled = busy || finished;
+  byId('play-wardrobe').disabled = busy || (finished && !betweenRounds);
   board.setAttribute('aria-busy', busy);
   stage.querySelector('.finish-panel')?.remove();
   if (finished && !busy && !dialog.open) {
@@ -502,13 +502,16 @@ function renderProgress() {
 }
 
 function showView(next, focus = true) {
-  if (next !== 'play' && !betweenRounds) return;
+  const activeRound = game?.status === 'playing';
+  if (next === 'journey' && !betweenRounds) return;
+  if (next === 'wardrobe' && (busy || (!activeRound && !betweenRounds))) return;
   const changed = view !== next;
+  if (changed && view === 'play') gestures.cancel();
   view = next;
   const playing = view === 'play';
   document.body.classList.toggle('view-play', playing);
   themeColor.content = playing ? '#241726' : '#f7f4fc';
-  byId('world-nav').hidden = playing;
+  byId('world-nav').hidden = playing || activeRound;
   byId('wallet').hidden = playing;
   byId('world-footer').hidden = playing;
   for (const name of ['play', 'wardrobe', 'journey']) byId(`${name}-view`).hidden = name !== view;
@@ -516,9 +519,13 @@ function showView(next, focus = true) {
     if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  if (!playing) {
-    const label = progress.completed[LEVELS.length] ? 'Replay final level' : `Play Level ${progress.unlockedLevel}`;
-    byId(`${view}-return`).innerHTML = `${label} ${icon('arrow')}`;
+  if (playing) {
+    const chapter = chapterForLevel(game.level.id);
+    document.body.style.setProperty('--play-scene', `url('${imagePath(getProgressScenes(progress, chapter).play)}')`);
+  } else {
+    const label = activeRound ? `Resume Level ${game.level.id}`
+      : progress.completed[LEVELS.length] ? 'Replay final level' : `Play Level ${progress.unlockedLevel}`;
+    byId(`${view}-return`).innerHTML = `${label} ${icon(activeRound ? 'puzzle' : 'arrow')}`;
   }
   if (view === 'wardrobe') renderShop();
   if (view === 'journey') renderJourney();
@@ -563,7 +570,7 @@ function wearLook(state, look) {
 }
 
 function shopAction(button) {
-  if (view !== 'wardrobe' || !betweenRounds) return;
+  if (view !== 'wardrobe') return;
   const { action, item: id, fit, detail } = button.dataset;
   const item = stock.find(piece => piece.id === id);
   if (!item) return;
@@ -1185,7 +1192,9 @@ document.addEventListener('click', event => {
       showView('journey');
       break;
     case 'return-play':
-      if (betweenRounds && view !== 'play') startLevel(progress.unlockedLevel);
+      if (view === 'play') break;
+      if (game?.status === 'playing') showView('play');
+      else if (betweenRounds) startLevel(progress.unlockedLevel);
       break;
   }
 });
