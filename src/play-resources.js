@@ -1,10 +1,13 @@
 import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=3';
 
-export const MAX_LIVES = 5;
+export const MAX_LIVES = 3;
+export const LIFE_REFILL_HOURS = 2;
 export const STARS_PER_SUPERNOVA = 24;
 
-const RECOVERY_MS = 30 * 60 * 1000;
+const RECOVERY_MS = LIFE_REFILL_HOURS * 60 * 60 * 1000;
+const LEGACY_RECOVERY_MS = 30 * 60 * 1000;
 const STORAGE_KEY = 'afterglow.play.v1';
+const SAVE_VERSION = 2;
 const tileTypes = new Set(TILES.map(({ id }) => id));
 const powers = new Set(['row', 'column', 'burst', 'prism', 'firecracker']);
 let sessionSave;
@@ -66,7 +69,7 @@ function normalizeRound(round) {
 }
 
 function normalizeResources(value) {
-  const lives = integerBetween(value?.lives, 0, MAX_LIVES) ? value.lives : MAX_LIVES;
+  const lives = integerBetween(value?.lives, 0, Number.MAX_SAFE_INTEGER) ? Math.min(value.lives, MAX_LIVES) : MAX_LIVES;
   const nextLifeAt = lives === MAX_LIVES ? null
     : integerBetween(value?.nextLifeAt, 1, Number.MAX_SAFE_INTEGER) ? value.nextLifeAt
       : Date.now() + RECOVERY_MS;
@@ -83,7 +86,13 @@ export function loadPlayResources() {
   if (sessionOnly) return normalizeResources(sessionSave);
   try {
     const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
-    return normalizeResources(saved ? JSON.parse(saved) : sessionSave);
+    if (!saved) return normalizeResources(sessionSave);
+    const value = JSON.parse(saved);
+    if (value?.version === undefined && integerBetween(value?.nextLifeAt, 1, Number.MAX_SAFE_INTEGER)) {
+      // Keep the timer's original start and apply the new refill interval.
+      value.nextLifeAt += RECOVERY_MS - LEGACY_RECOVERY_MS;
+    }
+    return normalizeResources(value);
   } catch {
     return normalizeResources(sessionSave);
   }
@@ -98,7 +107,7 @@ export function savePlayResources(resources) {
       boosted: state.round.boosted,
       game: { ...state.round.game, level: state.round.game.level.id },
     } : null;
-    storage?.setItem(STORAGE_KEY, JSON.stringify({ ...state, round }));
+    storage?.setItem(STORAGE_KEY, JSON.stringify({ ...state, round, version: SAVE_VERSION }));
     sessionOnly = !storage;
   } catch {
     sessionOnly = true;

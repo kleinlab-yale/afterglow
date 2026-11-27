@@ -11,9 +11,9 @@ import { icon } from './icons.js?v=2';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
 import {
-  MAX_LIVES, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
+  MAX_LIVES, LIFE_REFILL_HOURS, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
   lifeStatus, loseLife, rewardCharge, useCharge, setRound,
-} from './play-resources.js?v=3';
+} from './play-resources.js?v=4';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -137,7 +137,10 @@ function updateSoundButton() {
 }
 
 function clockText(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const remainder = String(seconds % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
 }
 
 function renderResources() {
@@ -638,7 +641,7 @@ function showInstallGuide() {
 function showLives(level) {
   const { lives } = lifeStatus(resources);
   openDialog(`<p class="eyebrow">Lives</p><h2 id="dialog-title">${lives ? `${lives} of ${MAX_LIVES} lives` : 'Out of lives'}</h2>
-    <p>Each failed round uses one life. One life refills every 30 minutes.</p>
+    <p>Each failed round uses one life. One life refills every ${LIFE_REFILL_HOURS} hours.</p>
     <p id="dialog-life-time"></p>
     <div class="modal-actions">${level
       ? `<button type="button" class="button button-primary" data-action="retry" data-retry-level="${level}">Play Level ${level}</button>`
@@ -729,7 +732,7 @@ function showHelp() {
     <ul class="modal-rules">
       <li>The gold hint arrow shows where to move. Blue squares show what the blast will hit.</li>
       <li>Match or blast the pieces on top of stitched cloth or frost to clear those patches.</li>
-      <li>Losing a round costs one life. A life refills every 30 minutes.</li>
+      <li>Losing a round costs one life. A life refills every ${LIFE_REFILL_HOURS} hours.</li>
       <li>You can also tap two neighbors. On a keyboard, use arrow keys and Enter or Space.</li>
     </ul>
     <div class="modal-actions"><button type="button" class="button button-primary" data-action="close">Got it</button></div>`);

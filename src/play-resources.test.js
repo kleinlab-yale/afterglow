@@ -9,11 +9,13 @@ import {
 const MINUTE = 60_000;
 const fresh = () => ({ lives: MAX_LIVES, nextLifeAt: null, earnedStars: 0, supernovas: 0, round: null });
 
-test('spent lives refill on one recurring 30-minute schedule', () => {
+test('three lives refill one at a time every two hours', () => {
   const start = 100_000_000;
+  assert.equal(MAX_LIVES, 3);
   const first = loseLife(fresh(), start);
-  const nextLifeAt = start + 30 * MINUTE;
-  assert.deepEqual(lifeStatus(first, start), { lives: 4, nextLifeAt, seconds: 1800 });
+  const interval = 120 * MINUTE;
+  const nextLifeAt = start + interval;
+  assert.deepEqual(lifeStatus(first, start), { lives: 2, nextLifeAt, seconds: 7200 });
 
   let empty = first;
   for (let loss = 1; loss < MAX_LIVES; loss++) {
@@ -21,11 +23,11 @@ test('spent lives refill on one recurring 30-minute schedule', () => {
   }
   assert.equal(loseLife(empty, start + 10 * MINUTE), empty);
   assert.deepEqual(lifeStatus(empty, nextLifeAt - 1), { lives: 0, nextLifeAt, seconds: 1 });
-  assert.deepEqual(lifeStatus(empty, nextLifeAt), { lives: 1, nextLifeAt: nextLifeAt + 30 * MINUTE, seconds: 1800 });
-  assert.equal(lifeStatus(empty, start + 95 * MINUTE).lives, 3);
-  assert.deepEqual(lifeStatus(empty, start + 150 * MINUTE), { lives: MAX_LIVES, nextLifeAt: null, seconds: 0 });
-  assert.equal(loseLife(empty, start + 95 * MINUTE).lives, 2);
-  assert.equal(loseLife(empty, start + 155 * MINUTE).nextLifeAt, start + 185 * MINUTE);
+  assert.deepEqual(lifeStatus(empty, nextLifeAt), { lives: 1, nextLifeAt: nextLifeAt + interval, seconds: 7200 });
+  assert.equal(lifeStatus(empty, start + 245 * MINUTE).lives, 2);
+  assert.deepEqual(lifeStatus(empty, start + 360 * MINUTE), { lives: 3, nextLifeAt: null, seconds: 0 });
+  assert.equal(loseLife(empty, start + 245 * MINUTE).lives, 1);
+  assert.equal(loseLife(empty, start + 365 * MINUTE).nextLifeAt, start + 485 * MINUTE);
 });
 
 test('eligible stars carry past the threshold and charges can accumulate and be spent', () => {
@@ -71,13 +73,26 @@ test('in-flight and lost rounds use canonical levels and retain a complete snaps
     const lost = { ...result.game, status: 'lost', moves: 0 };
     savePlayResources(setRound(snapshot, lost, true));
     assert.equal(loadPlayResources().round.game.status, 'lost');
-    assert.equal(loadPlayResources().lives, 4);
+    assert.equal(loadPlayResources().lives, 2);
     assert.equal(setRound(restored, null).round, null);
 
     const subject = JSON.parse(saved);
     subject.round.game.board[0].type = 'unknown';
     saved = JSON.stringify(subject);
     assert.equal(loadPlayResources().round, null);
+
+    const legacy = { ...snapshot, round: null, lives: 1, nextLifeAt: 100_000_000 };
+    saved = JSON.stringify(legacy);
+    const migrated = loadPlayResources();
+    assert.equal(migrated.lives, 1);
+    assert.equal(migrated.nextLifeAt, legacy.nextLifeAt + 90 * MINUTE);
+    savePlayResources(migrated);
+    assert.deepEqual(loadPlayResources(), migrated);
+
+    saved = JSON.stringify({ ...legacy, lives: 5, nextLifeAt: null });
+    const capped = loadPlayResources();
+    assert.equal(capped.lives, 3);
+    assert.equal(capped.nextLifeAt, null);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;

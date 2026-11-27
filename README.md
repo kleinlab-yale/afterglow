@@ -35,7 +35,7 @@ Fishdom combines limited-move match-3 objectives and power-ups with aquarium dec
 | The Gold Coast | Connecticut’s Gold Coast | 275–334 | Coastal Separates after Level 320 and the Gold Coast Estate after Level 325 |
 | New York Nights | New York City | 335–365 | Sapphire Drops after Level 340 and the Skyline Gala at Level 365 |
 
-You start with five lives. Losing a round or restarting one you’ve played spends a life. A life refills every 30 minutes. At zero lives, wait for the next one before starting another round.
+You start with three lives. Losing a round or restarting one you’ve played spends a life. One life refills every two hours. At zero lives, wait for the next one before starting another round.
 
 Selected levels use fan, lantern, arch, or ribbon layouts. Match a 2×2 block on a shaped board for a firecracker that pops the pieces above, below, and on either side. Match four across for a row beam or four down for a column beam. An intersecting match makes a firecracker bundle that clears a 3×3 area, and five in a line makes a prism that clears a color. Slide a power piece toward a neighbor to fire it. A blast that hits another power piece sets off a chain. Earn one Supernova for every 24 stars from first-time clears where you didn’t use one. Fire it to clear every playable piece and marked patch without spending a move.
 

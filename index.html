@@ -28,7 +28,7 @@
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="./styles.css?v=11">
   <script type="module">
-    import('./src/app.js?v=12').catch(error => {
+    import('./src/app.js?v=13').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -49,8 +49,8 @@
       </nav>
       <div class="topbar-actions">
         <div class="wallet" id="wallet" title="Style Coins" hidden><span class="coin" aria-hidden="true">✦</span><span id="wallet-count">0</span><span class="sr-only">Style Coins</span></div>
-        <button type="button" class="lives-button" id="lives-button" aria-label="5 lives">
-          <span class="heart-icon" aria-hidden="true">♥</span><strong id="lives-count">5</strong><span class="life-clock" id="lives-clock" hidden></span>
+        <button type="button" class="lives-button" id="lives-button" aria-label="3 lives">
+          <span class="heart-icon" aria-hidden="true">♥</span><strong id="lives-count">3</strong><span class="life-clock" id="lives-clock" hidden></span>
         </button>
         <button type="button" class="icon-button sound-button" id="sound-toggle" aria-label="Mute sound" title="Mute sound"><span data-icon="sound"></span></button>
       </div>
