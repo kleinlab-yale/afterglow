@@ -16,7 +16,7 @@ const bagArt = {
 };
 
 const detailArt = {
-  'fabric-tie': { crop: [38, 58, 261, 238], width: 6.4 },
+  'fabric-tie': { crop: [38, 58, 261, 238], width: 5.1 },
   'silver-studs': { crop: [433, 125, 92, 93], width: 1.3 },
   'jade-charm': { crop: [659, 45, 255, 241], width: 8.5 },
   'gold-hoops': { crop: [98, 375, 152, 220], width: 1.8 },
@@ -26,19 +26,19 @@ const detailArt = {
 
 // Coordinates are percentages of the square portrait. Shoe position is only a camera anchor.
 const poses = {
-  starter: { bow: [44, 9], ear: [55.8, 12.3], neck: [52, 19], hand: [42, 40], shoeFocus: 48 },
-  patched: { bow: [43.8, 9], ear: [55.7, 12.5], neck: [51.9, 19], hand: [42, 40], shoeFocus: 48 },
-  cotton: { bow: [43.4, 9], ear: [54.6, 12.5], neck: [51.1, 19.6], hand: [42.5, 43], shoeFocus: 47 },
-  market: { bow: [42.6, 8.7], ear: [52.5, 12.2], neck: [49.4, 19.5], hand: [41.5, 43], shoeFocus: 46 },
-  workwear: { bow: [46, 9], ear: [57.1, 12.5], neck: [53.3, 19.8], hand: [43.5, 42.8], shoeFocus: 48 },
-  linen: { bow: [43.3, 8.7], ear: [54.5, 12.3], neck: [50.7, 20], hand: [41.3, 42.5], shoeFocus: 45 },
-  wool: { bow: [42.4, 8.6], ear: [53.3, 12.2], neck: [50, 20], hand: [39.7, 42.7], shoeFocus: 44 },
-  silk: { bow: [44.5, 8.6], ear: [55.4, 12.2], neck: [51.4, 19], hand: [41.2, 55] },
-  tailoring: { bow: [43.8, 8.7], ear: [54.7, 12.3], neck: [51.2, 18.7], hand: [43.3, 43.5] },
-  city: { bow: [44.4, 8.6], ear: [55.8, 12.3], neck: [51.3, 20], hand: [40.5, 55] },
-  runway: { bow: [44, 8.6], ear: [54.6, 12.3], neck: [51.4, 19.1], hand: [39.4, 55], shoeFocus: 47 },
-  luxury: { bow: [44.4, 8.1], ear: [55.6, 12.1], neck: [51.7, 18.5], hand: [40.5, 54], shoeFocus: 51 },
-  coastal: { bow: [43.9, 8.2], ear: [54.9, 12.1], neck: [50.7, 23], hand: [40.1, 55.2] },
+  starter: { ear: [55.8, 12.3], neck: [52, 19], hand: [42, 40], shoeFocus: 48 },
+  patched: { ear: [55.7, 12.5], neck: [51.9, 19], hand: [42, 40], shoeFocus: 48 },
+  cotton: { ear: [54.6, 12.5], neck: [51.1, 19.6], hand: [42.5, 43], shoeFocus: 47 },
+  market: { ear: [52.5, 12.2], neck: [49.4, 19.5], hand: [41.5, 43], shoeFocus: 46 },
+  workwear: { ear: [57.1, 12.5], neck: [53.3, 19.8], hand: [43.5, 42.8], shoeFocus: 48 },
+  linen: { ear: [54.5, 12.3], neck: [50.7, 20], hand: [41.3, 42.5], shoeFocus: 45 },
+  wool: { ear: [53.3, 12.2], neck: [50, 20], hand: [39.7, 42.7], shoeFocus: 44 },
+  silk: { ear: [55.4, 12.2], neck: [51.4, 19], hand: [41.2, 55] },
+  tailoring: { ear: [54.7, 12.3], neck: [51.2, 18.7], hand: [43.3, 43.5] },
+  city: { ear: [55.8, 12.3], neck: [51.3, 20], hand: [40.5, 55] },
+  runway: { ear: [54.6, 12.3], neck: [51.4, 19.1], hand: [39.4, 55], shoeFocus: 47 },
+  luxury: { ear: [55.6, 12.1], neck: [51.7, 18.5], hand: [40.5, 54], shoeFocus: 51 },
+  coastal: { ear: [54.9, 12.1], neck: [50.7, 23], hand: [40.1, 55.2] },
 };
 
 const cleanPortraits = new Set(['patched', 'silk', 'city', 'runway', 'luxury', 'coastal']);
@@ -57,11 +57,11 @@ const fitOffsets = {
 
 function portraitPose(lookArt, portrait) {
   const pose = poses[lookArt];
-  const offsets = fitOffsets[portrait];
-  if (!offsets) return pose;
-  const [head, neck, hand] = offsets;
+  const [head, neck, hand] = fitOffsets[portrait] ?? [[0, 0], [0, 0], [0, 0]];
   const move = ([x, y], [dx, dy]) => [x + dx, y + dy];
-  return { ...pose, bow: move(pose.bow, head), ear: move(pose.ear, head), neck: move(pose.neck, neck), hand: move(pose.hand, hand) };
+  const ear = move(pose.ear, head);
+  const bow = [ear[0] - .38, ear[1] - 7.8];
+  return { ...pose, bow, ear, neck: move(pose.neck, neck), hand: move(pose.hand, hand) };
 }
 
 function box(x, y, width, height) {
@@ -107,7 +107,7 @@ function detailLayer(item, pose) {
   const height = width * crop[3] / crop[2];
   if (item.slot === 'hair') {
     const [x, y] = pose.bow;
-    return sprite('details', crop, item, x - width / 2, y - height * .43, width, height, 'transform-origin:50% 43%;transform:rotate(-16deg)');
+    return sprite('details', crop, item, x - width / 2, y - height * .3, width, height, 'transform-origin:50% 30%;transform:rotate(-28deg)');
   }
   const [x, y] = necklace ? pose.neck : pose.ear;
   return sprite('details', crop, item, x - width / 2, y - (necklace ? 0 : .3), width, height);
@@ -116,7 +116,7 @@ function detailLayer(item, pose) {
 function closeUp(pose, item) {
   switch (item.slot) {
     case 'look': return [50, 34, 2.45];
-    case 'hair': return [pose.bow[0] + 4, 13, 3.25];
+    case 'hair': return [pose.bow[0] - 3, 10, 3.25];
     case 'necklace': return [pose.neck[0], pose.neck[1] + 4, 3.05];
     case 'jewelry': return [pose.neck[0], 14, 3.2];
     case 'bag': return [item.art === 'crossbody' ? 57 : pose.hand[0], pose.hand[1] + 5, 2.25];
@@ -129,8 +129,9 @@ export function avatarMarkup(look, worn = [], { description = '', focus = null }
   const shoe = worn.find(item => item.slot === 'shoes');
   const fitted = footwearPortrait(look.art, shoe?.id);
   const base = `mei-${look.art}${cleanPortraits.has(look.art) ? '-v2' : ''}`;
-  const portrait = `./assets/${fitted ?? base}.png`;
-  const pose = portraitPose(look.art, fitted ?? base);
+  const portraitName = fitted ?? base;
+  const portrait = `./assets/${portraitName}${look.art === 'starter' ? '-worn' : ''}.png`;
+  const pose = portraitPose(look.art, portraitName);
   const fittedShoe = fitted ? ` data-worn="${shoe.id}"` : '';
   const body = `<img class="avatar-body" src="${portrait}" alt="${description}" width="625" height="625"${description ? '' : ' loading="lazy"'}${fittedShoe}>`;
   const layers = worn.filter(item => item.slot !== 'shoes').map(item =>

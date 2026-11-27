@@ -1,13 +1,13 @@
 import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
 import { createBicycleRun } from './bicycle-run.js?v=5';
 import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js?v=2';
-import { createWokRush } from './wok-rush.js?v=4';
+import { createWokRush } from './wok-rush.js?v=5';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js?v=9';
-import { avatarMarkup } from './avatar.js?v=3';
+} from './progression.js?v=10';
+import { avatarMarkup } from './avatar.js?v=4';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
 import { unlockAudio, releaseAudio, playSound } from './audio.js?v=7';
 import { icon } from './icons.js?v=4';
@@ -42,7 +42,7 @@ const powerMarks = { row: '↔', column: '↕', prism: '✦' };
 const swapDirections = { 1: ['→', 'right'], '-1': ['←', 'left'], [SIZE]: ['↓', 'down'], [-SIZE]: ['↑', 'up'] };
 const tileSpark = { rose: '#ff97c6', violet: '#e1a6ff', mint: '#86ffda', gold: '#ffe477', blue: '#a4e5ff', orange: '#ffc49c' };
 const defaultInstructions = 'Swap neighbors to match 3 in a row or column.';
-const defaultLook = { id: 'starter', name: 'Mended Denim', description: 'Mei’s patched jacket, faded jeans, and well-worn sneakers.', art: 'starter', cost: 0 };
+const defaultLook = { id: 'starter', name: 'Worn Denim', description: 'Mei’s torn work jacket, frayed jeans, and well-worn sneakers.', art: 'starter', cost: 0 };
 const stock = [{ ...defaultLook, slot: 'look' }, ...ITEMS].sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
 const accessorySlots = ['shoes', 'bag', 'necklace', 'jewelry', 'hair'];
 const pageSize = 15;

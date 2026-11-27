@@ -152,7 +152,7 @@ test('shoes need a full portrait with the worn outfit and remain owned after a c
   assert.equal(equipItem(state, 'new-laces'), state);
 });
 
-test('every pair has a fitted portrait for Mended Denim and for a second catalog outfit', () => {
+test('every pair has a fitted portrait for Worn Denim and for a second catalog outfit', () => {
   const outfits = ['starter', ...ITEMS.filter(item => item.slot === 'look').map(item => item.art)];
   for (const shoe of ITEMS.filter(item => item.slot === 'shoes')) {
     assert.ok(footwearPortrait('starter', shoe.id), shoe.name);

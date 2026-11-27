@@ -19,7 +19,7 @@ const inventory = [
   {
     id: 'fresh-patches', name: 'Fresh Patches', slot: 'look',
     level: 1, cost: 18, art: 'patched', accent: '#9183a9',
-    description: 'Mei reinforces her old jacket with a fresh patch and new stitching.',
+    description: 'Mei mends her torn jacket and jeans with cloth patches and fresh stitching.',
   },
   {
     id: 'fabric-tie', name: 'Fabric Hair Tie', slot: 'hair',

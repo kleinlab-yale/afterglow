@@ -55,6 +55,7 @@ export function wokShift(level) {
   return {
     orders,
     duration: (120 - Math.round(progress * 60)) * 1000,
+    cookTime: level < 60 ? 3_000 : level < secondWokLevel ? 4_000 : 5_000,
     waitGrace: (38 - Math.round(progress * 19)) * 1000,
     waitStep: (16 - Math.round(progress * 4)) * 1000,
     teachingEggs,
@@ -69,7 +70,12 @@ export function eggDoneness(age) {
   return 'firm';
 }
 
-export function rateWokOrder(shift, order, selected, eggState, waited) {
+export function stirFryDoneness(shift, age) {
+  if (age === null) return 'empty';
+  return age < shift.cookTime ? 'cooking' : 'cooked';
+}
+
+export function rateWokOrder(shift, order, selected, eggState, waited, stirFryAge) {
   const missing = order.ingredients.filter(id => !selected.has(id)).length;
   const extras = selected.size - (order.ingredients.length - missing);
   const mixUps = Math.max(missing, extras);
@@ -78,6 +84,10 @@ export function rateWokOrder(shift, order, selected, eggState, waited) {
   if (mixUps) {
     if (mixUps >= 2 && missing === order.ingredients.length) deductions = Math.max(3, mixUps);
     notes.push(order.noChili && selected.has('chili') ? 'They asked for no chili.' : 'The ingredients didn’t match.');
+  }
+  if (stirFryDoneness(shift, stirFryAge) === 'cooking') {
+    deductions++;
+    notes.push('The stir-fry needed more time.');
   }
   if (order.egg && selected.has('egg') && eggState !== order.egg) {
     if (eggState === 'raw') {

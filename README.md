@@ -1,6 +1,6 @@
 # AFTERGLOW
 
-**Working title.** A single-player match-3 game about Mei, a seamstress starting out in a Beijing hutong with a patched everyday outfit. Puzzle wins build her wardrobe as she moves through modern Beijing, Philadelphia, Boston, and Connecticut’s Gold Coast before reaching New York City.
+**Working title.** A single-player match-3 game about Mei, a seamstress starting out in a Beijing hutong with a torn work jacket and frayed jeans. Puzzle wins build her wardrobe as she moves through modern Beijing, Philadelphia, Boston, and Connecticut’s Gold Coast before reaching New York City.
 
 ## Play the draft
 
@@ -14,7 +14,7 @@ To open Afterglow without Safari’s bars, use Safari’s Share menu and tap **A
 
 Earlier saves keep their coins, purchases, and completed level numbers. A purchased piece becomes wearable at its current unlock level. Journey lets you replay the redesigned Lantern Lane with the cloth objective.
 
-Mei can wear a necklace, earrings, hair bow, and bag together with any outfit. Use **Try on** to preview an unlocked item, **Buy** to add it to the wardrobe, and **Wear this** when you want Mei to put it on. Each pair of shoes has complete portraits with fitted outfits, including Mended Denim. Choose an outfit in the shoe preview and use **Wear with** to change both together. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
+Mei can wear a necklace, earrings, hair bow, and bag together with any outfit. Use **Try on** to preview an unlocked item, **Buy** to add it to the wardrobe, and **Wear this** when you want Mei to put it on. Each pair of shoes has complete portraits with fitted outfits, including Worn Denim. Choose an outfit in the shoe preview and use **Wear with** to change both together. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
 
 Run `npm test` to check the puzzle engine, wardrobe progression, and play resources.
 
@@ -23,7 +23,7 @@ Run `npm test` to check the puzzle engine, wardrobe progression, and play resour
 Fishdom combines limited-move match-3 objectives and power-ups with aquarium decoration. Playrix documents a default pool of five lives with 30-minute refills and a Lightning combination that clears all pieces and the first layer of obstacles. AFTERGLOW applies the puzzle-and-customization loop to Mei’s wardrobe and gives her campaign its own earned board clear. [Playrix level guide](https://playrix.helpshift.com/hc/en/4-fishdom/faq/15764-match-3-levels/), [Fishdom App Store listing](https://apps.apple.com/us/app/fishdom/id664575829), [Lives](https://playrix.helpshift.com/hc/en/4-fishdom/faq/15769-lives/), [Lightning](https://playrix.helpshift.com/hc/en/4-fishdom/faq/106-lightning/).
 
 1. **Clear the cloth in Lantern Lane.** The opening puzzle gives you 34 moves to clear nine stitched patches in the center. Match pieces over cloth or hit it with a power move. The first ten levels introduce color collection, shaped boards, and combined goals in stages.
-2. **Make small upgrades early.** The first clear awards 24–32 Style Coins and unlocks Fresh Patches, an 18-coin repair for Mei’s existing jacket. A fabric hair tie, replacement laces, a utility tote, and simple cotton layers follow before tailored clothing enters the wardrobe.
+2. **Make small upgrades early.** The first clear awards 24–32 Style Coins and unlocks Fresh Patches, an 18-coin repair for Mei’s torn jacket and jeans. A fabric hair tie, replacement laces, a utility tote, and simple cotton layers follow before tailored clothing enters the wardrobe.
 3. **Build toward New York.** Six chapters span 365 levels and 43 upgrades, including 12 outfits, 24 accessories, five rides, and two properties. At about one clear a day, the Skyline Gala takes roughly a year to reach.
 
 | Chapter | Setting | Levels | Customization milestone |
@@ -39,7 +39,7 @@ You start with three lives. Losing a round or restarting one you’ve played spe
 
 Open **Bicycle Run** from a Beijing Hutong puzzle. Time your throws to land parcels on lit doorsteps. The ride gets faster as you progress, with baskets and crates to hop over from Level 6. Each level offers one attempt every two hours, starting when you press **Start ride**. A successful delivery run earns one Large Firecracker. Drag it from beside the puzzle onto a tile to clear a 3 × 3 area without spending a move.
 
-Open **Wok Rush** from a Modern Beijing puzzle. Earn at least four stars from each of five customers before closing. Wrong ingredients, incorrect egg preparation, and long waits lower a customer's rating. The first shift lasts two minutes. Later shifts add longer recipes, no-chili requests, another customer in line, and a shorter shift. Level 169 lasts one minute. Each level gives you one shift every two hours from **Start shift**, and a successful shift earns one Large Firecracker.
+Open **Wok Rush** from a Modern Beijing puzzle. Earn at least four stars from each of five customers before closing. Wait for the ingredients to brown and **Stir-fry cooked** to appear. Serving the stir-fry early costs one star. Wrong ingredients, incorrect egg preparation, and long waits also lower a customer's rating. The first shift lasts two minutes. Later shifts add longer recipes, no-chili requests, another customer in line, and a shorter shift. Level 169 lasts one minute. Each level gives you one shift every two hours from **Start shift**, and a successful shift earns one Large Firecracker.
 
 Egg orders start at Level 46. Add **Egg** and let it cook. The yolk is runny after five seconds and firm after fifteen. From Level 97, two customers can order at once. Tap a wok or use the left and right arrow keys to direct ingredients. Each wok has its own **Serve** button and egg timing.
 

@@ -1,4 +1,4 @@
-import { eggDoneness, ingredients, rateWokOrder, wokShift } from './wok-rush-rules.js?v=4';
+import { eggDoneness, ingredients, rateWokOrder, stirFryDoneness, wokShift } from './wok-rush-rules.js?v=5';
 
 const labelById = new Map(ingredients.map(({ id, label }) => [id, label]));
 const responseTime = 665;
@@ -8,6 +8,7 @@ const positions = [
   [47, 32, -24], [24, 70, 12], [78, 63, 6], [54, 49, -8],
 ];
 const eggLabels = { raw: 'Raw egg', runny: 'Runny yolk', firm: 'Firm yolk' };
+const stirFryLabels = { empty: '', cooking: 'Cooking…', cooked: 'Stir-fry cooked' };
 
 function ingredientArt(id, eggState = 'shell') {
   const appearance = id === 'egg' ? ' data-egg-art="' + eggState + '"' : '';
@@ -64,6 +65,7 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
       eggLabel: get('.wok-egg-state'),
       feedback: get('.wok-feedback'),
       dish: get('.wok-dish'),
+      stirFryLabel: get('.wok-stir-fry-state'),
     };
     pan.addEventListener('click', () => selectStation(station, true));
     serve.addEventListener('click', () => serveOrder(station));
@@ -127,11 +129,14 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
 
   function resetWok(station) {
     station.selected = new Set();
+    station.stirFry = [];
     station.eggStart = null;
     station.eggInPan = null;
     station.dish.replaceChildren();
     station.element.dataset.cooking = 'false';
+    station.element.dataset.stirFry = 'empty';
     station.element.dataset.egg = 'none';
+    station.stirFryLabel.textContent = '';
     station.eggLabel.textContent = '';
   }
 
@@ -227,12 +232,27 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
     station.eggLabel.textContent = eggLabels[state];
   }
 
+  function stirFryAge(station) {
+    const latest = station.stirFry.at(-1);
+    return latest ? shiftElapsed - latest.addedAt : null;
+  }
+
+  function renderStirFry(station) {
+    for (const { piece, addedAt } of station.stirFry) {
+      if (shiftElapsed - addedAt < shift.cookTime) break;
+      if (!piece.classList.contains('is-browned')) piece.classList.add('is-browned');
+    }
+    const state = stirFryDoneness(shift, stirFryAge(station));
+    if (station.element.dataset.stirFry === state) return;
+    station.element.dataset.stirFry = state;
+    station.stirFryLabel.textContent = stirFryLabels[state];
+  }
+
   function add(button) {
     const station = active;
     const id = button.dataset.ingredient;
     if (!canWork(station) || button.hidden || station.selected.has(id)) return;
     if (!station.selected.size) station.feedback.textContent = '';
-    const stirFryCount = station.selected.size - Number(station.selected.has('egg'));
     station.selected.add(id);
     const piece = document.createElement('span');
     piece.className = 'wok-in-pan';
@@ -243,15 +263,17 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
       station.eggInPan = piece.firstElementChild;
       sound('wok-egg-crack');
     } else {
-      const [x, y, rotation] = positions[stirFryCount];
+      const [x, y, rotation] = positions[station.stirFry.length];
       piece.innerHTML = ingredientArt(id);
       piece.style.left = x + '%';
       piece.style.top = y + '%';
       piece.style.transform = `translate(-50%, -50%) rotate(${rotation}deg)`;
+      station.stirFry.push({ piece, addedAt: shiftElapsed });
       sound('wok-toss');
     }
     station.dish.append(piece);
     station.element.dataset.cooking = 'true';
+    renderStirFry(station);
     renderEgg(station);
     animateIngredient(button, id, station.dish);
     updateControls();
@@ -262,7 +284,9 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
     const index = station.orderIndex;
     const order = shift.orders[index];
     const eggState = station.eggStart === null ? null : eggDoneness(shiftElapsed - station.eggStart);
-    const { stars, notes } = rateWokOrder(shift, order, station.selected, eggState, shiftElapsed - arrivals[index]);
+    const { stars, notes } = rateWokOrder(
+      shift, order, station.selected, eggState, shiftElapsed - arrivals[index], stirFryAge(station),
+    );
     ratings[index] = stars;
     served++;
     const happy = stars >= 4;
@@ -312,6 +336,7 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
       }
       if (canWork(station)) {
         renderWait(station);
+        renderStirFry(station);
         renderEgg(station);
       }
     }
@@ -365,7 +390,8 @@ export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }
     query('#wok-preview-guest').dataset.guest = shift.orders[0].guest;
     heading.textContent = 'Wok Rush';
     status.textContent = `Earn at least 4 stars from all five customers in ${clockText(shift.duration / 1000)}.`
-      + (shift.stationCount === 2 ? ' Tap a wok to choose where ingredients go.' : ' Orders and waiting time affect ratings.');
+      + ' Serve once the stir-fry browns. Serving early costs a star.'
+      + (shift.stationCount === 2 ? ' Tap a wok to choose where ingredients go.' : '');
     action.textContent = 'Start shift';
     action.disabled = false;
     action.focus({ preventScroll: true });
