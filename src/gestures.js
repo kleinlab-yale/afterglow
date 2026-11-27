@@ -1,4 +1,4 @@
-export function bindBoardGestures(board, { cells, size, canStart, onStart, onTap, onSwap }) {
+export function bindBoardGestures(board, { cells, size, canStart, onTap, onSwap }) {
   const document = board.ownerDocument;
   const input = document.defaultView ?? document;
   const hasPointers = typeof input.PointerEvent === 'function';
@@ -106,7 +106,6 @@ export function bindBoardGestures(board, { cells, size, canStart, onStart, onTap
       from, to: null, id: event.pointerId, x: event.clientX, y: event.clientY,
       strideX, strideY, axis: null, travel: 0, fraction: 0,
     };
-    onStart?.();
     if (hasPointers) {
       try {
         board.setPointerCapture(event.pointerId);
@@ -128,7 +127,9 @@ export function bindBoardGestures(board, { cells, size, canStart, onStart, onTap
       return;
     }
     drawPreview(event);
-    if (gesture.to !== null && (gesture.fraction >= .56 || (gesture.travel >= 8 && isOnDestination(event)))) {
+    // Touch swaps commit on release, when Safari can start their sound.
+    if ((!hasPointers || event.pointerType === 'mouse') && gesture.to !== null &&
+        (gesture.fraction >= .56 || (gesture.travel >= 8 && isOnDestination(event)))) {
       commit();
     }
   }

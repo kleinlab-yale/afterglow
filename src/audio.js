@@ -1,16 +1,45 @@
 const FLOOR = .0001;
 const NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+const RESUME_RETRY_MS = 600;
 let context;
 let mix;
 let texture;
 let resuming;
+let previousSessionType;
 
-export function unlockAudio() {
+function setSessionType(type) {
+  const session = globalThis.navigator?.audioSession;
+  if (!session || session.type === type) return;
+  try {
+    const previous = session.type;
+    session.type = type;
+    return previous;
+  } catch {
+    // Some browsers expose the session without supporting every type.
+  }
+}
+
+export function releaseAudio() {
+  const audio = context;
+  context = null;
+  mix = null;
+  texture = null;
+  resuming = null;
+  if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
+  if (previousSessionType) setSessionType(previousSessionType);
+  previousSessionType = undefined;
+}
+
+export function unlockAudio({ mediaPlayback = false } = {}) {
   const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
   if (!AudioContext) return;
 
   try {
+    const now = performance.now();
+    // Safari can leave a resume request unresolved after an interruption.
+    if (context?.state === 'interrupted' || (resuming && now - resuming.startedAt >= RESUME_RETRY_MS)) releaseAudio();
     if (!context || context.state === 'closed') {
+      if (mediaPlayback) previousSessionType ??= setSessionType('playback');
       const audio = new AudioContext();
       const compressor = audio.createDynamicsCompressor();
       compressor.threshold.value = -16;
@@ -34,10 +63,10 @@ export function unlockAudio() {
     }
 
     if (context.state !== 'running' && !resuming) {
-      const pending = context.resume().catch(() => {});
-      resuming = pending;
-      void pending.then(() => {
-        if (resuming === pending) resuming = null;
+      const attempt = { audio: context, startedAt: now, ready: context.resume().catch(() => {}) };
+      resuming = attempt;
+      void attempt.ready.then(() => {
+        if (resuming === attempt) resuming = null;
       });
     }
   } catch {
@@ -188,10 +217,11 @@ export function playSound(event, detail = 1) {
     schedule(event, detail);
     return;
   }
-  if (resuming) {
+  const attempt = resuming;
+  if (attempt) {
     const requestedAt = performance.now();
-    void resuming.then(() => {
-      if (performance.now() - requestedAt < 180) schedule(event, detail);
+    void attempt.ready.then(() => {
+      if (context === attempt.audio && performance.now() - requestedAt < 240) schedule(event, detail);
     });
   }
 }

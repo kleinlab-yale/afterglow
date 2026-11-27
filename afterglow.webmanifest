@@ -1,0 +1,16 @@
+{
+  "name": "Afterglow",
+  "short_name": "Afterglow",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#241726",
+  "theme_color": "#241726",
+  "icons": [
+    {
+      "src": "./assets/touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -4,9 +4,9 @@ import {
   chapterForLevel, chapterEndLevel, getChapter,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
 } from './progression.js';
-import { unlockAudio, playSound } from './audio.js';
-import { icon } from './icons.js';
-import { bindBoardGestures } from './gestures.js';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=2';
+import { icon } from './icons.js?v=2';
+import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
@@ -22,6 +22,8 @@ const dialog = byId('game-dialog');
 const message = byId('game-message');
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const tileNames = Object.fromEntries(TILES.map(tile => [tile.id, tile.name]));
 const tilePlurals = Object.fromEntries(TILES.map(tile => [tile.id, tile.plural]));
 const powers = {
@@ -71,6 +73,24 @@ const cells = Array.from({ length: SIZE * SIZE }, (_, index) => {
 document.querySelectorAll('[data-icon]').forEach(node => {
   node.innerHTML = icon(node.dataset.icon);
 });
+
+byId('install-button').hidden = !appleMobile || navigator.standalone === true ||
+  matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
+function activateSound(event) {
+  if (!event.isTrusted || !progress.sound || document.hidden || navigator.userActivation?.isActive === false) return;
+  if (event.type === 'pointerdown' && (event.pointerType !== 'mouse' || event.button !== 0)) return;
+  if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+  unlockAudio({ mediaPlayback: appleMobile });
+}
+
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
+  window.addEventListener(type, activateSound, { capture: true, passive: true });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseAudio();
+});
+window.addEventListener('pagehide', releaseAudio);
 
 function gem(type, power) {
   const mark = powerMarks[power];
@@ -441,7 +461,6 @@ function shopAction(button) {
   if (view !== 'wardrobe' || !betweenRounds) return;
   const { action, item: id } = button.dataset;
   const item = ITEMS.find(piece => piece.id === id);
-  if (progress.sound) unlockAudio();
   const before = progress;
   if (id === 'starter' && action === 'equip') {
     progress = unequipItem(progress, progress.equipped.look);
@@ -462,6 +481,19 @@ function openDialog(content) {
   byId('dialog-content').innerHTML = `<div class="modal-card"><button type="button" class="icon-button modal-close" data-action="close" aria-label="Close">${icon('close')}</button>${content}</div>`;
   if (!dialog.open) dialog.showModal();
   renderResources();
+}
+
+function showInstallGuide() {
+  if (busy) return;
+  openDialog(`<h2 id="dialog-title">Play like an app</h2>
+    <p>Open Afterglow without Safari’s address and tab bars.</p>
+    <ol class="modal-rules">
+      <li>Hold your iPhone upright and open Safari’s <strong>Share</strong> menu.</li>
+      <li>Choose <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed.</li>
+      <li>Turn on <strong>Open as Web App</strong> if shown, tap <strong>Add</strong>, then launch Afterglow from its icon.</li>
+    </ol>
+    <p class="install-note">The Home Screen app keeps its own save.</p>
+    <div class="modal-actions"><button type="button" class="button button-primary" data-action="close">Got it</button></div>`);
 }
 
 function showLives(level) {
@@ -658,7 +690,10 @@ async function animatePowerHit(step, detail) {
   pulseStage(strong ? 'major-hit' : 'power-hit');
   prepareClear(step, delays);
   sparks(step, delays, strong);
-  if (!motionPreference.matches) showLightning(effects, edges, strong);
+  if (!motionPreference.matches) {
+    showLightning(effects, edges, strong);
+    if (!document.hidden) navigator.vibrate?.(strong ? [35, 25, 55] : 25);
+  }
   const audiblePowers = step.supernova ? ['burst', 'prism'] : detail.powers;
   sound('blast', { ...detail, powers: audiblePowers, strong });
   setMessage(title);
@@ -728,7 +763,6 @@ function fireSupernova() {
   if (view !== 'play' || busy || !resources.supernovas || game.status !== 'playing') return;
   const result = useSupernova(game);
   if (!result.valid) return;
-  if (progress.sound) unlockAudio();
   dialog.close();
   usedSupernova = true;
   resources = useCharge(resources);
@@ -848,7 +882,6 @@ function focusTile(index, moveFocus = false) {
 
 function choose(index) {
   if (busy || game.status !== 'playing') return;
-  if (progress.sound) unlockAudio();
   focusTile(index);
   if (selected !== null && tilesTouch(selected, index)) {
     void applyMove(selected, index);
@@ -863,7 +896,6 @@ const gestures = bindBoardGestures(board, {
   cells,
   size: SIZE,
   canStart: () => view === 'play' && !dialog.open && !busy && game?.status === 'playing',
-  onStart: () => { if (progress.sound) unlockAudio(); },
   onTap: choose,
   onSwap: (from, to, fraction) => {
     focusTile(from);
@@ -898,6 +930,7 @@ byId('hint-button').addEventListener('click', () => {
 
 byId('restart-button').addEventListener('click', restartLevel);
 byId('help-button').addEventListener('click', showHelp);
+byId('install-button').addEventListener('click', showInstallGuide);
 byId('lives-button').addEventListener('click', () => showLives());
 byId('supernova-button').addEventListener('click', showSupernova);
 dialog.addEventListener('close', () => {
@@ -908,7 +941,10 @@ dialog.addEventListener('close', () => {
 byId('sound-toggle').addEventListener('click', () => {
   progress = saveProgress(setSound(progress, !progress.sound));
   updateSoundButton();
-  if (progress.sound) unlockAudio();
+  if (progress.sound) {
+    unlockAudio({ mediaPlayback: appleMobile });
+    sound('swap');
+  } else releaseAudio();
 });
 
 document.addEventListener('click', event => {

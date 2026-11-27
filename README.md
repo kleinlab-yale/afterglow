@@ -10,6 +10,8 @@ From the project directory, run `npm start` to start the local preview server. I
 
 On iPhone, play in landscape with the board in the center, goals at left, and puzzle controls at right. Swipe a piece toward a neighbor, or click and drag it with a mouse or trackpad. You can also select two adjacent pieces. After a clear, visit Mei’s Wardrobe to spend coins and change equipment, or start the next level. The wardrobe shows available items and a faded preview of the next reward. Later rewards stay behind an opaque lock. From the Wardrobe, open Journey to revisit completed levels.
 
+To open Afterglow without Safari’s bars, use Safari’s Share menu and tap **Add to Home Screen**. Enable **Open as Web App** if shown, tap **Add**, then launch Afterglow from its icon. The Home Screen app keeps its own save. To continue in Safari with more room, choose **Hide Toolbar** in the Page Menu. [Apple’s Home Screen guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios), [Safari display controls](https://support.apple.com/guide/iphone/customize-your-safari-settings-iphb3100d149/ios).
+
 Earlier saves keep their coins, purchases, and completed level numbers. A purchased piece becomes wearable at its current unlock level. Journey lets you replay the redesigned Lantern Lane with the cloth objective.
 
 Run `npm test` to check the puzzle engine, wardrobe progression, and play resources.
