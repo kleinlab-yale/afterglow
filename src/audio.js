@@ -219,6 +219,14 @@ function schedule(event, detail) {
       rush(start + .04, .03, .018, 2860, 1900, { width: 1.7 });
       rush(start + .087, .036, .014, 2430, 1650, { width: 1.3 });
       break;
+    case 'bicycle-hop':
+      rush(start, .078, .045, 610, 1280);
+      tone(205, start + .01, .10, .032, { end: 395 });
+      break;
+    case 'bicycle-bump':
+      rush(start, .16, .085, 840, 255, { type: 'lowpass' });
+      tone(151, start, .12, .073, { wave: 'triangle', end: 74 });
+      break;
     case 'bicycle-throw':
       rush(start, .19, .13, 620, 2500, { width: .95 });
       tone(315, start + .018, .13, .038, { end: 695 });

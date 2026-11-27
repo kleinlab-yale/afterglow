@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
   <script type="module">
-    import('./src/app.js?v=17').catch(error => {
+    import('./src/app.js?v=18').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -105,7 +105,7 @@
               <span data-icon="hanger"></span> Wardrobe &amp; Shop
             </button>
             <button type="button" class="button play-wardrobe-button ride-launch" id="bicycle-button" data-action="bicycle-start" aria-controls="bicycle-view" hidden>
-              <span data-icon="bicycle"></span> Bicycle Run
+              <span data-icon="bicycle"></span> <span>Bicycle Run <small id="bicycle-clock" hidden></small></span>
             </button>
           </div>
           <button type="button" class="button button-quiet install-button" id="install-button" aria-label="Add to Home Screen" hidden>
@@ -162,17 +162,21 @@
     <header class="ride-hud">
       <button type="button" class="ride-exit" id="ride-exit" aria-label="Return to puzzle">‹ <span>Puzzle</span></button>
       <progress id="ride-progress" max="1" value="0" aria-label="Distance to the end of the ride"></progress>
-      <p class="ride-score"><output id="ride-parcels" aria-label="Parcels collected">0</output><span> / 5 parcels</span></p>
+      <p class="ride-score"><output id="ride-parcels" aria-label="Parcels collected">0</output><span id="ride-goal"> / 5 parcels</span></p>
     </header>
     <div class="ride-play-hud">
       <p id="ride-feedback" role="status"></p>
-      <button type="button" id="ride-throw" aria-label="Throw parcel">◈ <span>Throw</span></button>
+      <div class="ride-actions">
+        <button type="button" id="ride-hop" aria-label="Hop over obstacle" hidden>↑ <span>Hop</span></button>
+        <button type="button" id="ride-throw" aria-label="Throw parcel">◈ <span>Throw</span></button>
+      </div>
     </div>
     <div class="ride-overlay">
       <p class="ride-location">Beijing Hutong</p>
       <h1 id="ride-result">Bicycle Run</h1>
       <p id="ride-status" role="status"></p>
       <button type="button" id="ride-action" class="ride-action">Start ride</button>
+      <p class="ride-attempt-note">One attempt every 2 hours on this level.</p>
     </div>
   </section>
 

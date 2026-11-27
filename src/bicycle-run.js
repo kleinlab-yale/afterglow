@@ -1,8 +1,8 @@
-const deliveryGoal = 5;
+import { CHAPTERS } from './journey.js?v=1';
+
 const streetWidth = 1152;
-const rideSpeed = 112;
 const throwTime = .76;
-const doorstepRadius = 27;
+const hopTime = .68;
 const startAt = -35;
 const finishAt = 3120;
 const porchCenters = [237, 625, 983];
@@ -12,17 +12,33 @@ const doorsteps = Array.from({ length: 3 }, (_, block) =>
   porchCenters.map(center => block * streetWidth + (block % 2 ? streetWidth - center : center))
 ).flat().filter(position => position < finishAt - 25).sort((a, b) => a - b);
 
-export function createBicycleRun(root, { onWin, onExit, sound }) {
+export function hutongRide(level) {
+  const progress = (level - CHAPTERS[0].level) / (CHAPTERS[1].level - CHAPTERS[0].level - 1);
+  const count = level < 6 ? 0 : Math.min(6, 2 + Math.floor((level - 6) / 4));
+  const obstacles = [1, 4, 2, 6, 3, 7].slice(0, count)
+    .map((door, index) => ({ at: doorsteps[door] - (index % 2 ? 60 : 74), basket: index % 2 === 0 }))
+    .sort((a, b) => a.at - b.at);
+  return {
+    speed: 112 + Math.round(66 * progress),
+    radius: 27 - Math.round(9 * progress),
+    goal: level >= 21 ? 7 : level >= 13 ? 6 : 5,
+    obstacles,
+  };
+}
+
+export function createBicycleRun(root, { onStart, onWin, onExit, sound }) {
   const canvas = root.querySelector('canvas');
   const context = canvas.getContext('2d');
   const overlay = root.querySelector('.ride-overlay');
   const action = root.querySelector('#ride-action');
   const parcelCount = root.querySelector('#ride-parcels');
+  const goalLabel = root.querySelector('#ride-goal');
   const progress = root.querySelector('#ride-progress');
   const status = root.querySelector('#ride-status');
   const result = root.querySelector('#ride-result');
   const rider = root.querySelector('.ride-rider');
   const throwButton = root.querySelector('#ride-throw');
+  const hopButton = root.querySelector('#ride-hop');
   const throwFeedback = root.querySelector('#ride-feedback');
   const street = new Image();
   street.src = './assets/hutong-street.jpg';
@@ -35,12 +51,19 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
   let sceneryScale;
   let speed;
   let launchOffset;
+  let wheelOffset;
   let launchHeight;
   let distance;
   let projectile;
   let landing;
   let delivered;
   let nextRoll;
+  let level;
+  let route;
+  let nextObstacle;
+  let hopElapsed;
+  let bump;
+  let openingId = 0;
 
   function resize() {
     if (root.hidden) return;
@@ -48,10 +71,11 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     sceneryScale = Math.max(.62, Math.min(1.55, height / 510));
-    speed = rideSpeed * Math.max(.68, Math.min(1, width / 690)) * (reducedMotion.matches ? .8 : 1);
+    speed = route.speed * Math.max(.68, Math.min(1, width / 690)) * (reducedMotion.matches ? .8 : 1);
     const bike = rider.getBoundingClientRect();
     launchOffset = bike.width * .087 / sceneryScale;
-    launchHeight = (bike.top + bike.height * .415) / height;
+    wheelOffset = bike.width * .348 / sceneryScale;
+    launchHeight = (bike.top + bike.height * .415 + hopLift()) / height;
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     context?.setTransform(scale, 0, 0, scale, 0, 0);
@@ -79,7 +103,7 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
   function drawPorch(worldX, done) {
     const x = screenX(worldX);
     const y = height * sidewalk;
-    const radius = doorstepRadius * sceneryScale;
+    const radius = route.radius * sceneryScale;
     if (x + radius < 0 || x - radius > width) return;
     context.save();
     context.translate(x, y);
@@ -101,12 +125,53 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     context.fillRect(x - size * .12, y - size, size * .24, size * .94);
   }
 
+  function drawObstacle({ at, basket }) {
+    const x = screenX(at);
+    const size = sceneryScale * (basket ? 24 : 29);
+    if (x + size < 0 || x - size > width) return;
+    context.save();
+    context.translate(x, height * .918);
+    context.fillStyle = '#2112259c';
+    context.beginPath();
+    context.ellipse(0, -size * .04, size * .65, size * .155, 0, 0, Math.PI * 2);
+    context.fill();
+    const shade = context.createLinearGradient(0, -size, 0, 0);
+    shade.addColorStop(0, basket ? '#dbac65' : '#be8c59');
+    shade.addColorStop(.46, basket ? '#a16c39' : '#8b5637');
+    shade.addColorStop(1, basket ? '#6c3b2b' : '#4c2c27');
+    context.fillStyle = shade;
+    context.beginPath();
+    context.moveTo(-size * .51, -size * .71);
+    context.lineTo(size * .51, -size * .71);
+    context.lineTo(size * (basket ? .36 : .51), 0);
+    context.lineTo(-size * (basket ? .36 : .51), 0);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#563124';
+    context.fillRect(-size * .49, -size * .74, size * .98, size * .10);
+    context.fillStyle = '#f6bc7179';
+    for (const line of [-.58, -.42, -.26]) context.fillRect(-size * .41, size * line, size * .82, size * .045);
+    if (basket) {
+      context.strokeStyle = '#d8a15d';
+      context.lineWidth = Math.max(1, size * .077);
+      context.beginPath();
+      context.ellipse(0, -size * .73, size * .33, size * .24, 0, Math.PI, 2 * Math.PI);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function plannedLanding() {
     return distance + launchOffset + (speed + 58) * throwTime;
   }
 
   function targetAt(point) {
-    return doorsteps.find(door => !delivered.has(door) && Math.abs(door - point) <= doorstepRadius);
+    return doorsteps.find(door => !delivered.has(door) && Math.abs(door - point) <= route.radius);
+  }
+
+  function hopLift() {
+    const fraction = hopElapsed / hopTime;
+    return 4 * fraction * (1 - fraction) * Math.max(46, height * .072);
   }
 
   function draw() {
@@ -114,11 +179,13 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     context.clearRect(0, 0, width, height);
     drawStreet();
     for (const door of doorsteps) drawPorch(door, delivered.has(door));
+    for (const obstacle of route.obstacles) drawObstacle(obstacle);
+    rider.style.setProperty('--ride-lift', `${hopLift()}px`);
 
     const y = height * sidewalk;
     if (projectile) {
       const t = Math.min(1, projectile.elapsed / throwTime);
-      const arc = height * (launchHeight * (1 - t) + sidewalk * t - .112 * 4 * t * (1 - t));
+      const arc = height * (projectile.launchHeight * (1 - t) + sidewalk * t - .112 * 4 * t * (1 - t));
       drawParcel(screenX(projectile.from + t * (projectile.at - projectile.from)), arc, 19 * sceneryScale);
     }
     if (landing) {
@@ -136,23 +203,29 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
   }
 
   function toss() {
-    if (phase !== 'riding' || projectile) return;
-    projectile = { from: distance + launchOffset, at: plannedLanding(), elapsed: 0 };
+    if (phase !== 'riding' || projectile || bump > 0) return;
+    projectile = { from: distance + launchOffset, at: plannedLanding(), launchHeight: launchHeight - hopLift() / height, elapsed: 0 };
     throwButton.setAttribute('aria-disabled', 'true');
     sound('bicycle-throw');
   }
 
+  function hop() {
+    if (phase !== 'riding' || !route.obstacles.length || hopElapsed < hopTime || bump > 0) return;
+    hopElapsed = 0;
+    sound('bicycle-hop');
+  }
+
   function finish() {
-    const won = delivered.size >= deliveryGoal;
+    const won = delivered.size >= route.goal;
     phase = won ? 'won' : 'short';
     overlay.hidden = false;
     root.dataset.phase = phase;
     result.textContent = won ? 'Delivery complete!' : 'Delivery missed';
-    status.textContent = won ? 'Large Firecracker earned.' : `You delivered ${delivered.size} of the ${deliveryGoal} parcels needed.`;
-    action.textContent = won ? 'Back to puzzle' : 'Ride again';
+    status.textContent = won ? 'Large Firecracker earned.' : `You delivered ${delivered.size} of the ${route.goal} parcels needed.`;
+    action.textContent = 'Back to puzzle';
     if (won) {
-      sound('bicycle-finish');
       onWin();
+      sound('bicycle-finish');
     }
     action.focus({ preventScroll: true });
   }
@@ -162,6 +235,18 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     const dt = Math.min(.05, lastTime === undefined ? 0 : (time - lastTime) / 1000);
     lastTime = time;
     distance += speed * dt;
+    hopElapsed = Math.min(hopTime, hopElapsed + dt);
+    bump = Math.max(0, bump - dt);
+    const obstacle = route.obstacles[nextObstacle];
+    if (obstacle && distance + wheelOffset >= obstacle.at) {
+      nextObstacle++;
+      if (hopLift() < (obstacle.basket ? 26 : 25) * sceneryScale) {
+        bump = 1.12;
+        throwFeedback.textContent = 'Bumped an obstacle';
+        sound('bicycle-bump');
+        navigator.vibrate?.(26);
+      }
+    }
     if (distance >= nextRoll) {
       sound('bicycle-roll');
       nextRoll = distance + 59 + Math.random() * 17;
@@ -169,10 +254,11 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     if (landing) {
       landing.time -= dt;
       if (landing.time <= 0) {
-        throwFeedback.textContent = '';
+        if (!bump) throwFeedback.textContent = '';
         landing = null;
       }
     }
+    if (!bump && !landing && throwFeedback.textContent) throwFeedback.textContent = '';
     if (projectile) {
       projectile.elapsed += dt;
       if (projectile.elapsed >= throwTime) {
@@ -189,7 +275,8 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
         throwFeedback.textContent = scored ? 'Delivered!' : 'Missed the doorstep';
       }
     }
-    throwButton.setAttribute('aria-disabled', String(Boolean(projectile)));
+    throwButton.setAttribute('aria-disabled', String(Boolean(projectile) || bump > 0));
+    hopButton.setAttribute('aria-disabled', String(hopElapsed < hopTime || bump > 0));
     progress.value = (distance - startAt) / (finishAt - startAt);
     draw();
     if (distance >= finishAt) finish();
@@ -204,19 +291,33 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
     landing = null;
     delivered = new Set();
     nextRoll = startAt + 23;
+    nextObstacle = 0;
+    hopElapsed = hopTime;
+    bump = 0;
     throwFeedback.textContent = '';
     parcelCount.value = 0;
     progress.value = 0;
   }
 
-  function open() {
+  function open(puzzleLevel) {
+    openingId++;
+    level = puzzleLevel;
+    route = hutongRide(level);
     reset();
     phase = 'ready';
     root.hidden = false;
     root.dataset.phase = phase;
     result.textContent = 'Bicycle Run';
-    status.textContent = 'Time your throws so the parcels land on lit doorsteps. Make five deliveries before the end of the street.';
+    goalLabel.textContent = ` / ${route.goal} parcels`;
+    hopButton.hidden = route.obstacles.length === 0;
+    canvas.setAttribute('aria-label', route.obstacles.length
+      ? 'Press Up Arrow to hop. Press Space or tap the street to throw a parcel'
+      : 'Press Space or tap the street to throw a parcel');
+    status.textContent = route.obstacles.length
+      ? `Deliver ${route.goal} parcels. Hop over baskets and crates using the Hop button or ↑.`
+      : 'Time your throws so the parcels land on lit doorsteps. Make five deliveries before the end of the street.';
     action.textContent = 'Start ride';
+    action.disabled = false;
     overlay.hidden = false;
     resize();
     action.focus({ preventScroll: true });
@@ -225,16 +326,30 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
   function close() {
     if (root.hidden) return;
     cancelAnimationFrame(frame);
+    openingId++;
     root.hidden = true;
     onExit();
   }
 
-  action.addEventListener('click', () => {
-    if (phase === 'won') {
+  action.addEventListener('click', async () => {
+    if (phase === 'won' || phase === 'short' || phase === 'locked') {
       close();
       return;
     }
-    if (phase !== 'paused') {
+    if (phase === 'ready') {
+      const id = openingId;
+      action.disabled = true;
+      const allowed = await onStart(level);
+      if (id !== openingId) return;
+      action.disabled = false;
+      if (!allowed) {
+        phase = 'locked';
+        root.dataset.phase = phase;
+        status.textContent = 'This level has used its ride. Check the countdown beside the puzzle.';
+        action.textContent = 'Back to puzzle';
+        action.focus({ preventScroll: true });
+        return;
+      }
       reset();
       sound('bicycle-bell');
     }
@@ -248,10 +363,17 @@ export function createBicycleRun(root, { onWin, onExit, sound }) {
 
   root.querySelector('#ride-exit').addEventListener('click', close);
   throwButton.addEventListener('click', toss);
+  hopButton.addEventListener('click', hop);
   canvas.addEventListener('click', toss);
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape') close();
-    if (phase !== 'riding' || event.code !== 'Space' || event.target !== canvas) return;
+    if (phase !== 'riding') return;
+    if (event.code === 'ArrowUp' && route.obstacles.length) {
+      event.preventDefault();
+      if (!event.repeat) hop();
+      return;
+    }
+    if (event.code !== 'Space' || event.target !== canvas) return;
     event.preventDefault();
     if (!event.repeat) toss();
   });

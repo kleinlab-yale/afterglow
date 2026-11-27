@@ -1,5 +1,6 @@
 import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
-import { createBicycleRun } from './bicycle-run.js?v=4';
+import { createBicycleRun } from './bicycle-run.js?v=5';
+import { bicycleAttemptSeconds, claimBicycleAttempt } from './bicycle-attempts.js?v=1';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
@@ -7,7 +8,7 @@ import {
 } from './progression.js?v=9';
 import { avatarMarkup } from './avatar.js?v=3';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
-import { unlockAudio, releaseAudio, playSound } from './audio.js?v=3';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=4';
 import { icon } from './icons.js?v=3';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
@@ -172,6 +173,18 @@ function renderResources() {
   if (retry) retry.disabled = lives === 0;
   const summary = dialog.querySelector('[data-life-summary]');
   if (summary) summary.textContent = lives ? `${lives} of ${MAX_LIVES} lives left.` : 'The next round opens when a life refills.';
+  renderBicycleControl();
+}
+
+function renderBicycleControl() {
+  const button = byId('bicycle-button');
+  if (button.hidden || !game) return;
+  const seconds = bicycleAttemptSeconds(game.level.id);
+  const clock = byId('bicycle-clock');
+  clock.hidden = !seconds;
+  if (seconds) clock.textContent = clockText(seconds);
+  button.disabled = busy || seconds > 0;
+  button.title = seconds ? `Next ride in ${clock.textContent}` : 'One attempt every two hours for this level';
 }
 
 function updateResources(next) {
@@ -335,7 +348,7 @@ function updateControls() {
   byId('supernova-button').disabled = busy || finished || !resources.supernovas;
   byId('firecracker-button').disabled = busy || finished || !resources.firecrackers;
   byId('play-wardrobe').disabled = busy || (finished && !betweenRounds);
-  byId('bicycle-button').disabled = busy;
+  renderBicycleControl();
   board.setAttribute('aria-busy', busy);
   stage.querySelector('.finish-panel')?.remove();
   if (finished && !busy && !dialog.open) {
@@ -677,23 +690,29 @@ const rideView = byId('bicycle-view');
 const puzzleSurfaces = [byId('main'), document.querySelector('.topbar')];
 const bicycle = createBicycleRun(rideView, {
   sound,
+  async onStart(level) {
+    const allowed = await claimBicycleAttempt(level);
+    renderBicycleControl();
+    return allowed;
+  },
   onWin() {
     updateResources({ ...resources, firecrackers: resources.firecrackers + 1 });
   },
   onExit() {
     for (const surface of puzzleSurfaces) surface.inert = false;
     document.body.classList.remove('view-ride');
-    byId('bicycle-button').focus({ preventScroll: true });
+    const button = byId('bicycle-button');
+    (button.disabled ? byId('level-title') : button).focus({ preventScroll: true });
   },
 });
 
 function openBicycleRun() {
-  if (busy || view !== 'play' || byId('bicycle-button').hidden) return;
+  if (!game || busy || view !== 'play' || byId('bicycle-button').hidden || bicycleAttemptSeconds(game.level.id)) return;
   cancelBooster();
   gestures.cancel();
   for (const surface of puzzleSurfaces) surface.inert = true;
   document.body.classList.add('view-ride');
-  bicycle.open();
+  bicycle.open(game.level.id);
 }
 
 function cancelBooster() {

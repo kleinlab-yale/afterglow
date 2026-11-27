@@ -37,7 +37,7 @@ Fishdom combines limited-move match-3 objectives and power-ups with aquarium dec
 
 You start with three lives. Losing a round or restarting one you’ve played spends a life. One life refills every two hours. At zero lives, wait for the next one before starting another round.
 
-Open **Bicycle Run** from a Beijing Hutong puzzle. Time your throws to land parcels on lit doorsteps as the street scrolls past. Deliver five parcels to earn a Large Firecracker. Booster icons beside the puzzle show how many you have. Drag a firecracker onto a tile to clear a 3 × 3 area without spending a move.
+Open **Bicycle Run** from a Beijing Hutong puzzle. Time your throws to land parcels on lit doorsteps. The ride gets faster as you progress, with baskets and crates to hop over from Level 6. Each level offers one attempt every two hours, starting when you press **Start ride**. A successful delivery run earns one Large Firecracker. Drag it from beside the puzzle onto a tile to clear a 3 × 3 area without spending a move.
 
 Selected levels use fan, lantern, arch, or ribbon layouts. Match a 2×2 block on a shaped board for a firecracker that pops the pieces above, below, and on either side. Match four across for a row beam or four down for a column beam. An intersecting match makes a firecracker bundle that clears a 3×3 area, and five in a line makes a prism that clears a color. Slide a power piece toward a neighbor to fire it. A blast that hits another power piece sets off a chain. Earn one Supernova for every 24 stars from first-time clears where you didn’t use one. Fire it to clear every playable piece and marked patch without spending a move.
 

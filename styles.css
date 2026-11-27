@@ -791,6 +791,7 @@ h1 {
 .play-wardrobe-button:disabled { color: #e0c6d6; background: #36283b; border-color: #957c8d; opacity: .65; }
 .play-wardrobe-button svg { flex: none; }
 .ride-launch { color: #ffdc9f; background: #21142980; border-color: #ffc87966; }
+.ride-launch small { display: block; font-variant-numeric: tabular-nums; }
 .ride-launch:not(:disabled):hover { background: #452c3a; border-color: #ffdc9f; }
 .tile.booster-target {
   outline: 2px solid #ffc478;
@@ -1344,7 +1345,7 @@ h1 {
   width: auto;
   height: min(clamp(102px, 29dvh, 216px), 34vw);
   object-fit: contain;
-  transform: translate(-50%, -100%);
+  transform: translate(-50%, calc(-100% - var(--ride-lift, 0px)));
   filter: drop-shadow(2px 4px 5px #170e2299);
   pointer-events: none;
 }
@@ -1361,7 +1362,7 @@ h1 {
   gap: clamp(10px, 4vw, 52px);
   text-shadow: 0 2px 7px #1c0b1f;
 }
-.ride-exit, #ride-throw, .ride-action {
+.ride-exit, .ride-actions button, .ride-action {
   min-height: 44px;
   font: inherit;
   font-weight: 800;
@@ -1406,7 +1407,9 @@ h1 {
   letter-spacing: -.065em;
 }
 #ride-status { max-width: 30ch; margin: 14px auto 18px; font-size: clamp(13px, 2.6vw, 17px); line-height: 1.4; font-weight: 650; }
-.ride-action, #ride-throw {
+.ride-attempt-note { display: none; margin: 10px 0 0; font-size: 11px; color: #ffe3b9; }
+.bicycle-view[data-phase="ready"] .ride-attempt-note { display: block; }
+.ride-action, .ride-actions button {
   color: #341d2c;
   padding: 8px 22px;
   border: 0;
@@ -1426,8 +1429,10 @@ h1 {
 }
 .bicycle-view:not([data-phase="riding"]) .ride-play-hud { visibility: hidden; }
 .ride-play-hud p { margin: 0; font-size: 11px; font-weight: 800; }
-#ride-throw { min-width: 102px; pointer-events: auto; touch-action: manipulation; }
-#ride-throw[aria-disabled="true"] { opacity: .48; }
+.ride-actions { display: flex; gap: 8px; }
+.ride-actions button { min-width: 90px; pointer-events: auto; touch-action: manipulation; }
+.ride-actions button[aria-disabled="true"] { opacity: .48; }
+#ride-hop { background: #ffe1ac; }
 @media (orientation: landscape) and (min-width: 540px) {
   .board-boosters { gap: 3px; }
   .booster-art { width: clamp(29px, 4.2vw, 47px); height: clamp(29px, 4.2vw, 47px); }
