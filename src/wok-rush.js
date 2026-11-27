@@ -1,12 +1,13 @@
-import { eggHeat, ingredients, judgeWokOrder, wokHeat, wokShift } from './wok-rush-rules.js?v=2';
+import { eggDoneness, ingredients, rateWokOrder, wokShift } from './wok-rush-rules.js?v=4';
 
 const labelById = new Map(ingredients.map(({ id, label }) => [id, label]));
-const crowdWait = 2_300;
-const responseTime = 750;
+const responseTime = 665;
+const stockKeys = '123456789';
 const positions = [
   [30, 52, -19], [62, 62, 16], [42, 74, -12], [71, 33, 21],
   [47, 32, -24], [24, 70, 12], [78, 63, 6], [54, 49, -8],
 ];
+const eggLabels = { raw: 'Raw egg', runny: 'Runny yolk', firm: 'Firm yolk' };
 
 function ingredientArt(id, eggState = 'shell') {
   const appearance = id === 'egg' ? ' data-egg-art="' + eggState + '"' : '';
@@ -20,7 +21,7 @@ function orderIcons(order) {
   }).join('');
 }
 
-export function createWokRush(root, { onStart, onWin, onExit, sound }) {
+export function createWokRush(root, { onStart, onWin, onExit, sound, clockText }) {
   const query = selector => root.querySelector(selector);
   const action = query('#wok-action');
   const overlay = query('.wok-overlay');
@@ -28,117 +29,177 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
   const status = query('#wok-instructions');
   const score = query('#wok-score');
   const counter = query('#wok-customer-count');
-  const serve = query('#wok-serve');
-  const clear = query('#wok-clear');
-  const board = query('.wok-station');
   const tray = query('#wok-tray');
-  const dish = query('#wok-dish');
-  const heat = query('#wok-heat');
-  const update = query('#wok-feedback');
-  const orderName = query('#wok-order-name');
-  const orderList = query('#wok-order-list');
-  const restriction = query('#wok-restriction');
-  const patience = query('#wok-patience');
-  const guest = query('#wok-guest');
+  const timer = query('#wok-shift-clock');
+  const timerProgress = query('#wok-shift-progress');
+  const reviews = query('#wok-reviews');
   const queue = query('#wok-queue');
-  const queueGuest = query('#wok-queue-guest');
   const queueList = query('#wok-queue-list');
-  const queueRestriction = query('#wok-queue-restriction');
-  const queuePatience = query('#wok-queue-patience');
+  const stationTemplate = query('#wok-station-template');
+  const stationList = query('#wok-stations');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   tray.innerHTML = ingredients.map(({ id, label }, index) => '<button type="button" class="wok-stock" data-ingredient="' +
-    id + '" aria-pressed="false" title="' + label + ' (' + (index + 1) + ')">' + ingredientArt(id) +
+    id + '" aria-pressed="false" title="' + label + ' (' + stockKeys[index] + ')">' + ingredientArt(id) +
     '<span>' + label + '</span></button>').join('');
   const stock = [...tray.querySelectorAll('button')];
   const eggButton = tray.querySelector('[data-ingredient="egg"]');
-  const eggStatus = query('#wok-egg-heat');
-  const eggTip = query('#wok-egg-tip');
+  const stations = ['Left wok', 'Right wok'].map(name => {
+    const element = stationTemplate.content.firstElementChild.cloneNode(true);
+    const get = selector => element.querySelector(selector);
+    const pan = get('.wok-cookware');
+    const serve = get('.wok-serve');
+    const clear = get('.wok-clear');
+    stationList.append(element);
+    const station = {
+      name, element, pan, serve, clear,
+      orderCard: get('.wok-order'),
+      guest: get('.wok-guest'),
+      orderName: get('.wok-order-name'),
+      orderList: get('.wok-order-list'),
+      restriction: get('.wok-restriction'),
+      eggTip: get('.wok-egg-tip'),
+      customerWait: get('.wok-active-wait'),
+      caption: get('.wok-pan-caption'),
+      eggLabel: get('.wok-egg-state'),
+      feedback: get('.wok-feedback'),
+      dish: get('.wok-dish'),
+    };
+    pan.addEventListener('click', () => selectStation(station, true));
+    serve.addEventListener('click', () => serveOrder(station));
+    clear.addEventListener('click', () => {
+      if (!canWork(station)) return;
+      resetWok(station);
+      selectStation(station, true);
+    });
+    return station;
+  });
 
   let phase = 'ready';
-  let pausedPhase;
   let level;
   let shift;
   let frame;
   let lastFrame;
   let openingId = 0;
-  let orderIndex;
-  let delivered;
-  let elapsed;
-  let patienceBudget;
-  let response;
-  let selected;
-  let cookStart;
-  let eggStart;
-  let eggInPan;
-  let lastAdded;
-  let nextSizzle;
+  let openStations;
+  let active;
+  let nextOrder;
+  let served;
+  let satisfied;
+  let ratings;
+  let arrivals;
+  let shiftElapsed;
 
   function changePhase(next) {
     phase = next;
     root.dataset.phase = next;
-    overlay.hidden = next === 'service' || next === 'feedback';
+    overlay.hidden = next === 'service';
   }
 
-  function updateButtons() {
-    serve.setAttribute('aria-disabled', String(phase !== 'service' || !selected.size));
-    clear.disabled = phase !== 'service' || !selected.size;
+  function canWork(station) {
+    return phase === 'service' && station?.orderIndex != null && station.restUntil === null;
   }
 
-  function resetWok() {
-    selected = new Set();
-    cookStart = null;
-    eggStart = null;
-    eggInPan = null;
-    lastAdded = 0;
-    nextSizzle = 0;
-    dish.replaceChildren();
-    board.dataset.heat = 'empty';
-    board.dataset.egg = 'none';
-    heat.textContent = 'Wok empty';
-    eggStatus.hidden = true;
-    for (const button of stock) button.setAttribute('aria-pressed', 'false');
-    updateButtons();
-  }
-
-  function queueTime() {
-    return shift.queue ? Math.min(shift.patience * .43, Math.max(0, elapsed - crowdWait) * .68) : 0;
-  }
-
-  function drawPatience() {
-    patience.value = Math.max(0, (patienceBudget - elapsed) / shift.patience);
-    queuePatience.value = 1 - queueTime() / shift.patience;
-    queue.hidden = !shift.queue || orderIndex + 1 === shift.orders.length || elapsed < crowdWait;
-  }
-
-  function beginOrder(waited = 0) {
-    const order = shift.orders[orderIndex];
-    const next = shift.orders[orderIndex + 1];
-    elapsed = 0;
-    patienceBudget = shift.patience - waited;
-    counter.textContent = `Customer ${orderIndex + 1} / ${shift.orders.length}`;
-    score.textContent = `${delivered} / ${shift.goal} served`;
-    guest.dataset.guest = order.guest;
-    orderName.textContent = order.name;
-    orderList.innerHTML = orderIcons(order);
-    restriction.hidden = !order.noChili;
-    eggTip.hidden = !shift.teachingEggs || !order.egg;
-    if (!eggTip.hidden) eggTip.textContent = order.egg === 'runny'
-      ? 'Crack the egg late, then let the white set.'
-      : 'Crack the egg early so the yolk has time to set.';
-    if (next && shift.queue) {
-      queueGuest.dataset.guest = next.guest;
-      queueList.innerHTML = orderIcons(next);
-      queueRestriction.hidden = !next.noChili;
+  function updateControls() {
+    for (const station of openStations) {
+      const available = canWork(station);
+      const selected = available && station === active;
+      station.element.dataset.selected = String(selected);
+      station.pan.setAttribute('aria-pressed', String(selected));
+      station.pan.disabled = !available;
+      station.serve.setAttribute('aria-disabled', String(!available || !station.selected.size));
+      station.clear.disabled = !available || !station.selected.size;
+      station.caption.textContent = selected ? station.name + ' · Adding here' : station.name;
     }
-    update.textContent = '';
-    update.dataset.result = '';
-    changePhase('service');
-    resetWok();
-    drawPatience();
+    for (const button of stock) {
+      button.disabled = !canWork(active);
+      button.setAttribute('aria-pressed', String(Boolean(active?.selected.has(button.dataset.ingredient))));
+    }
+    tray.setAttribute('aria-label', shift.stationCount === 2 && active ? 'Ingredients for ' + active.name.toLowerCase() : 'Ingredients');
   }
 
-  function animateIngredient(button, id) {
+  function selectStation(station, focus = false) {
+    if (canWork(station)) active = station;
+    else if (!canWork(active)) active = openStations.find(canWork);
+    updateControls();
+    if (focus) active?.element.focus({ preventScroll: true });
+  }
+
+  function resetWok(station) {
+    station.selected = new Set();
+    station.eggStart = null;
+    station.eggInPan = null;
+    station.dish.replaceChildren();
+    station.element.dataset.cooking = 'false';
+    station.element.dataset.egg = 'none';
+    station.eggLabel.textContent = '';
+  }
+
+  function renderClock() {
+    const remaining = Math.max(0, shift.duration - shiftElapsed);
+    const seconds = Math.ceil(remaining / 1000);
+    const next = clockText(seconds);
+    if (timer.textContent !== next) timer.textContent = next;
+    timer.classList.toggle('is-urgent', seconds <= 10);
+    timerProgress.value = remaining / shift.duration;
+  }
+
+  function renderScore() {
+    counter.textContent = `${served} / ${shift.orders.length} served`;
+    score.textContent = `${satisfied} / ${shift.orders.length} at 4★+`;
+  }
+
+  function renderQueue() {
+    const waiting = shift.orders.slice(nextOrder, nextOrder + shift.queueSize);
+    for (let index = nextOrder; index < nextOrder + waiting.length; index++) arrivals[index] ??= shiftElapsed;
+    queue.hidden = waiting.length === 0;
+    queueList.innerHTML = waiting.map(order => {
+      const preferences = [
+        order.egg === 'runny' ? 'Runny yolk' : order.egg ? 'Well-done egg' : '',
+        order.noChili ? 'No chili' : '',
+      ].filter(Boolean).join(' · ');
+      return `<li class="wok-next-customer">
+        <span class="wok-guest" data-guest="${order.guest}" aria-hidden="true"></span>
+        <span><strong>${order.name}</strong>${preferences ? '<small>' + preferences + '</small>' : ''}</span>
+      </li>`;
+    }).join('');
+  }
+
+  function renderWait(station) {
+    const waited = shiftElapsed - arrivals[station.orderIndex];
+    const next = `Waiting ${Math.floor(waited / 1000)}s`;
+    if (station.customerWait.textContent !== next) station.customerWait.textContent = next;
+    station.customerWait.classList.toggle('is-long', waited >= shift.waitGrace);
+  }
+
+  function assignCustomer(station) {
+    station.restUntil = null;
+    resetWok(station);
+    if (nextOrder === shift.orders.length) {
+      station.orderIndex = null;
+      station.orderCard.hidden = true;
+      station.element.dataset.available = 'false';
+      return;
+    }
+    const index = nextOrder++;
+    const order = shift.orders[index];
+    station.orderIndex = index;
+    station.orderCard.hidden = false;
+    station.element.dataset.available = 'true';
+    arrivals[index] ??= shiftElapsed;
+    const other = openStations.find(wok => wok !== station && wok.orderIndex !== null);
+    station.guest.dataset.guest = Number(other?.guest.dataset.guest) === order.guest ? (order.guest + 1) % 4 : order.guest;
+    station.orderName.textContent = order.name;
+    station.orderList.innerHTML = orderIcons(order);
+    station.restriction.hidden = !order.noChili;
+    station.eggTip.hidden = !shift.teachingEggs || !order.egg;
+    if (!station.eggTip.hidden) station.eggTip.textContent = order.egg === 'runny'
+      ? 'Add Egg. Serve from 5 to 15 seconds.'
+      : 'Add Egg and let the yolk firm for 15 seconds.';
+    renderWait(station);
+  }
+
+  function animateIngredient(button, id, dish) {
     if (reducedMotion.matches) return;
     const bit = document.createElement('span');
     bit.className = 'wok-toss';
@@ -157,56 +218,31 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
     ], { duration: 385, easing: 'ease-out' }).finished.then(() => bit.remove(), () => bit.remove());
   }
 
-  function heatStatus() {
-    return cookStart === null ? 'empty' : wokHeat(shift, elapsed - cookStart, elapsed - lastAdded);
-  }
-
-  function eggStatusAt() {
-    return eggStart === null ? 'none' : eggHeat(shift, elapsed - eggStart);
-  }
-
-  function drawHeat() {
-    const state = heatStatus();
-    if (board.dataset.heat !== state) {
-      board.dataset.heat = state;
-      heat.textContent = {
-        empty: 'Wok empty',
-        warming: 'Cooking',
-        ready: shift.orders[orderIndex].egg ? 'Stir-fry ready' : 'Ready to serve',
-        burned: 'Burned',
-      }[state];
-      if (state === 'ready') sound('wok-ready');
-      if (state === 'burned') sound('wok-burn');
-    }
-    const egg = eggStatusAt();
-    if (board.dataset.egg === egg) return;
-    board.dataset.egg = egg;
-    eggInPan.dataset.eggArt = egg;
-    eggStatus.hidden = false;
-    eggStatus.textContent = { unset: 'Egg white setting', runny: 'Runny yolk', firm: 'Firm yolk', overcooked: 'Egg overcooked' }[egg];
-    if (state === 'empty') heat.textContent = 'Stir-fry pending';
-    if (egg === 'overcooked') sound('wok-burn');
+  function renderEgg(station) {
+    if (station.eggStart === null) return;
+    const state = eggDoneness(shiftElapsed - station.eggStart);
+    if (station.element.dataset.egg === state) return;
+    station.element.dataset.egg = state;
+    station.eggInPan.dataset.eggArt = state;
+    station.eggLabel.textContent = eggLabels[state];
   }
 
   function add(button) {
+    const station = active;
     const id = button.dataset.ingredient;
-    if (phase !== 'service' || button.hidden || selected.has(id)) return;
-    const stirFryCount = selected.size - Number(selected.has('egg'));
-    if (!selected.size) nextSizzle = elapsed + 480;
-    selected.add(id);
-    button.setAttribute('aria-pressed', 'true');
-    animateIngredient(button, id);
+    if (!canWork(station) || button.hidden || station.selected.has(id)) return;
+    if (!station.selected.size) station.feedback.textContent = '';
+    const stirFryCount = station.selected.size - Number(station.selected.has('egg'));
+    station.selected.add(id);
     const piece = document.createElement('span');
     piece.className = 'wok-in-pan';
     if (id === 'egg') {
-      eggStart = elapsed;
+      station.eggStart = shiftElapsed;
       piece.classList.add('wok-pan-egg');
-      piece.innerHTML = ingredientArt(id, 'unset');
-      eggInPan = piece.firstElementChild;
+      piece.innerHTML = ingredientArt(id, 'raw');
+      station.eggInPan = piece.firstElementChild;
       sound('wok-egg-crack');
     } else {
-      cookStart ??= elapsed;
-      lastAdded = elapsed;
       const [x, y, rotation] = positions[stirFryCount];
       piece.innerHTML = ingredientArt(id);
       piece.style.left = x + '%';
@@ -214,32 +250,43 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
       piece.style.transform = `translate(-50%, -50%) rotate(${rotation}deg)`;
       sound('wok-toss');
     }
-    dish.append(piece);
-    drawHeat();
-    updateButtons();
+    station.dish.append(piece);
+    station.element.dataset.cooking = 'true';
+    renderEgg(station);
+    animateIngredient(button, id, station.dish);
+    updateControls();
   }
 
-  function settle(message) {
-    const correct = !message;
-    if (correct) {
-      delivered++;
-      score.textContent = `${delivered} / ${shift.goal} served`;
+  function serveOrder(station) {
+    if (!canWork(station) || !station.selected.size) return;
+    const index = station.orderIndex;
+    const order = shift.orders[index];
+    const eggState = station.eggStart === null ? null : eggDoneness(shiftElapsed - station.eggStart);
+    const { stars, notes } = rateWokOrder(shift, order, station.selected, eggState, shiftElapsed - arrivals[index]);
+    ratings[index] = stars;
+    served++;
+    const happy = stars >= 4;
+    if (happy) {
+      satisfied++;
       navigator.vibrate?.(18);
     }
-    update.dataset.result = correct ? 'good' : 'miss';
-    update.textContent = correct ? 'Order served!' : message;
-    sound(correct ? 'wok-served' : 'wok-miss');
-    response = 0;
-    changePhase('feedback');
-    updateButtons();
+    renderScore();
+    station.feedback.dataset.result = happy ? 'good' : 'miss';
+    station.feedback.textContent = `${stars} ★ · ${notes.length ? notes.join(' ') : 'Order served!'}`;
+    station.restUntil = shiftElapsed + responseTime;
+    sound(happy ? 'wok-served' : 'wok-miss');
+    selectStation();
   }
 
-  function finish() {
-    const won = delivered >= shift.goal;
+  function finish(timedOut = false) {
+    const won = satisfied === shift.orders.length;
     changePhase(won ? 'won' : 'short');
-    heading.textContent = won ? 'Shift complete!' : 'Shift ended';
-    status.textContent = won ? `${delivered} orders served. Large Firecracker earned.`
-      : `You served ${delivered} of the ${shift.goal} orders needed.`;
+    heading.textContent = won ? 'Shift complete!' : timedOut ? 'Time’s up' : 'Shift ended';
+    status.textContent = won ? 'All five customers gave 4 or 5 stars. Large Firecracker earned.'
+      : `${satisfied} of ${shift.orders.length} customers gave 4 or 5 stars.`;
+    reviews.hidden = served === 0;
+    reviews.innerHTML = ratings.map((stars, index) =>
+      `<li aria-label="Customer ${index + 1} gave ${stars} of 5 stars">${stars} ★</li>`).join('');
     action.textContent = 'Back to puzzle';
     if (won) {
       onWin();
@@ -249,32 +296,32 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
   }
 
   function tick(time) {
-    const dt = Math.min(60, lastFrame === undefined ? 0 : time - lastFrame);
+    if (phase !== 'service') return;
+    shiftElapsed += lastFrame === undefined ? 0 : time - lastFrame;
     lastFrame = time;
-    if (phase === 'service') {
-      elapsed += dt;
-      drawPatience();
-      drawHeat();
-      const stirFrySizzling = cookStart !== null && elapsed - cookStart < shift.burnedAt;
-      const eggSizzling = eggStart !== null && eggStatusAt() !== 'overcooked';
-      if ((stirFrySizzling || eggSizzling) && elapsed >= nextSizzle) {
-        sound('wok-sizzle');
-        nextSizzle += 620;
-      }
-      if (elapsed >= patienceBudget) settle('The customer left.');
-    } else if (phase === 'feedback') {
-      response += dt;
-      if (response >= responseTime) {
-        const waited = queueTime();
-        orderIndex++;
-        if (orderIndex === shift.orders.length) {
-          finish();
-          return;
-        }
-        beginOrder(waited);
-      }
-    } else {
+    renderClock();
+    if (shiftElapsed >= shift.duration) {
+      finish(true);
       return;
+    }
+    let refreshed = false;
+    for (const station of openStations) {
+      if (station.restUntil !== null && shiftElapsed >= station.restUntil) {
+        assignCustomer(station);
+        refreshed = true;
+      }
+      if (canWork(station)) {
+        renderWait(station);
+        renderEgg(station);
+      }
+    }
+    if (served === shift.orders.length && openStations.every(station => station.restUntil === null)) {
+      finish();
+      return;
+    }
+    if (refreshed) {
+      renderQueue();
+      selectStation();
     }
     frame = requestAnimationFrame(tick);
   }
@@ -283,19 +330,42 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
     openingId++;
     level = puzzleLevel;
     shift = wokShift(level);
+    openStations = stations.slice(0, shift.stationCount);
+    root.dataset.woks = String(shift.stationCount);
     const hasEggs = shift.orders.some(order => order.egg);
     eggButton.hidden = !hasEggs;
     tray.dataset.eggs = String(hasEggs);
-    board.setAttribute('aria-label', `Cooking station. Press 1 through ${hasEggs ? 9 : 8} to add ingredients and Enter to serve.`);
-    orderIndex = 0;
-    delivered = 0;
-    pausedPhase = null;
+    for (const station of stations) {
+      station.element.hidden = !openStations.includes(station);
+      station.element.setAttribute('aria-label', `${shift.stationCount === 2 ? station.name : 'Cooking station'}. Press 1 through ${hasEggs ? 9 : 8} to add ingredients and Enter to serve.`);
+      station.pan.setAttribute('aria-label', 'Select ' + station.name.toLowerCase());
+      station.serve.setAttribute('aria-label', shift.stationCount === 2 ? 'Serve ' + station.name.toLowerCase() : 'Serve');
+      station.clear.setAttribute('aria-label', shift.stationCount === 2 ? 'Clear ' + station.name.toLowerCase() : 'Clear wok');
+      station.orderIndex = null;
+      station.restUntil = null;
+      station.orderCard.hidden = true;
+      station.element.dataset.available = 'false';
+      station.feedback.textContent = '';
+      resetWok(station);
+    }
+    active = null;
+    served = 0;
+    satisfied = 0;
+    ratings = [];
+    arrivals = [];
+    nextOrder = 0;
+    shiftElapsed = 0;
     changePhase('ready');
     root.hidden = false;
-    resetWok();
+    reviews.hidden = true;
+    queue.hidden = true;
+    updateControls();
+    renderClock();
+    renderScore();
     query('#wok-preview-guest').dataset.guest = shift.orders[0].guest;
     heading.textContent = 'Wok Rush';
-    status.textContent = `Tap the ingredients in each order, then serve when the wok is ready. Serve ${shift.goal} of ${shift.orders.length} customers.`;
+    status.textContent = `Earn at least 4 stars from all five customers in ${clockText(shift.duration / 1000)}.`
+      + (shift.stationCount === 2 ? ' Tap a wok to choose where ingredients go.' : ' Orders and waiting time affect ratings.');
     action.textContent = 'Start shift';
     action.disabled = false;
     action.focus({ preventScroll: true });
@@ -324,16 +394,17 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
         action.focus({ preventScroll: true });
         return;
       }
-      beginOrder();
+      changePhase('service');
+      for (const station of openStations) assignCustomer(station);
+      renderQueue();
       sound('wok-start');
     } else if (phase === 'paused') {
-      changePhase(pausedPhase);
-      updateButtons();
+      changePhase('service');
     } else {
       close();
       return;
     }
-    query('#wok-station-focus').focus({ preventScroll: true });
+    selectStation(undefined, true);
     lastFrame = undefined;
     frame = requestAnimationFrame(tick);
   });
@@ -343,34 +414,26 @@ export function createWokRush(root, { onStart, onWin, onExit, sound }) {
     const button = event.target.closest('[data-ingredient]');
     if (button) add(button);
   });
-  serve.addEventListener('click', () => {
-    if (phase === 'service' && selected.size) {
-      settle(judgeWokOrder(shift.orders[orderIndex], selected, heatStatus(), eggStatusAt()));
-    }
-  });
-  clear.addEventListener('click', () => {
-    if (phase === 'service') {
-      resetWok();
-      query('#wok-station-focus').focus({ preventScroll: true });
-    }
-  });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape') close();
     if (phase !== 'service' || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
-    const button = stock[Number(event.key) - 1];
+    const button = event.key.length === 1 ? stock[stockKeys.indexOf(event.key)] : undefined;
     if (button) {
       event.preventDefault();
       add(button);
-    } else if (event.key === 'Enter' && event.target === query('#wok-station-focus')) {
+    } else if (shift.stationCount === 2 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
-      serve.click();
+      selectStation(openStations[Number(event.key === 'ArrowRight')], true);
+    } else if (event.key === 'Enter' && event.target === active?.element) {
+      event.preventDefault();
+      serveOrder(active);
+      active?.element.focus({ preventScroll: true });
     }
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden || root.hidden || (phase !== 'service' && phase !== 'feedback')) return;
+    if (!document.hidden || root.hidden || phase !== 'service') return;
     cancelAnimationFrame(frame);
-    pausedPhase = phase;
     changePhase('paused');
     heading.textContent = 'Shift paused';
     status.textContent = 'Your orders are still here.';

@@ -13,6 +13,7 @@ export const ingredients = [
 ];
 
 export const eggOrdersStart = 46;
+export const secondWokLevel = 97;
 
 const menu = [
   ['Beef & Peppers', 'beef', 'pepper', 'scallion', 'ginger', 'chili', 'mushroom'],
@@ -30,14 +31,13 @@ export function wokShift(level) {
   const last = CHAPTERS[2].level - 1;
   const progress = Math.max(0, Math.min(1, (level - first) / (last - first)));
   const ingredientCount = level < 60 ? 3 : level < 113 ? 4 : 5;
-  const goal = level < 78 ? 5 : level < 135 ? 6 : 7;
-  const count = level < 78 ? 7 : 8;
+  const customerCount = 5;
   const offset = Math.max(0, level - first);
   const teachingEggs = level >= eggOrdersStart && level < 60;
   const eggOrderSlots = level < eggOrdersStart ? []
-    : level < 91 ? [1, 4] : level < 135 ? [1, 3, 6] : [1, 3, 5, 7];
-  const orders = Array.from({ length: count }, (_, index) => {
-    // The first shifts with eggs use the same stir-fry to teach both yolk timings.
+    : level < 91 ? [1, 4] : level < 135 ? [1, 2, 4] : [0, 1, 3, 4];
+  const orders = Array.from({ length: customerCount }, (_, index) => {
+    // The first shifts with eggs use the same stir-fry to teach both preparations.
     const recipeIndex = teachingEggs && index === 4 ? 1 : index;
     const [name, ...options] = menu[(offset * 5 + recipeIndex * 3) % menu.length];
     const noChili = level >= 82 && options.slice(0, ingredientCount).includes('chili') && (offset + index) % 3 === 0;
@@ -52,50 +52,45 @@ export function wokShift(level) {
       guest: (offset + index * 3) % 4,
     };
   });
-  const readyAt = Math.round(1150 + progress * 400);
   return {
-    goal,
     orders,
-    patience: Math.round(16_500 - progress * 7300),
-    readyAt,
-    burnedAt: readyAt + Math.round(3100 - progress * 1850),
-    eggTiming: {
-      setAt: Math.round(520 + progress * 100),
-      firmAt: Math.round(1240 - progress * 110),
-      overcookedAt: Math.round(2940 - progress * 790),
-    },
+    duration: (120 - Math.round(progress * 60)) * 1000,
+    waitGrace: (38 - Math.round(progress * 19)) * 1000,
+    waitStep: (16 - Math.round(progress * 4)) * 1000,
     teachingEggs,
-    queue: level >= 97,
+    stationCount: level >= secondWokLevel ? 2 : 1,
+    queueSize: level >= secondWokLevel ? 2 : 1,
   };
 }
 
-export function wokHeat(shift, cookTime, sinceLastAddition) {
-  if (cookTime >= shift.burnedAt) return 'burned';
-  if (cookTime < shift.readyAt || sinceLastAddition < 310) return 'warming';
-  return 'ready';
+export function eggDoneness(age) {
+  if (age < 5_000) return 'raw';
+  if (age < 15_000) return 'runny';
+  return 'firm';
 }
 
-export function eggHeat(shift, cookTime) {
-  const { setAt, firmAt, overcookedAt } = shift.eggTiming;
-  if (cookTime >= overcookedAt) return 'overcooked';
-  if (cookTime >= firmAt) return 'firm';
-  if (cookTime >= setAt) return 'runny';
-  return 'unset';
-}
-
-export function judgeWokOrder(order, selected, heat, eggState = 'none') {
-  if (order.noChili && selected.has('chili')) return 'They asked for no chili.';
-  if (selected.size !== order.ingredients.length || order.ingredients.some(id => !selected.has(id))) {
-    return 'The ingredients didn’t match.';
+export function rateWokOrder(shift, order, selected, eggState, waited) {
+  const missing = order.ingredients.filter(id => !selected.has(id)).length;
+  const extras = selected.size - (order.ingredients.length - missing);
+  const mixUps = Math.max(missing, extras);
+  let deductions = mixUps;
+  const notes = [];
+  if (mixUps) {
+    if (mixUps >= 2 && missing === order.ingredients.length) deductions = Math.max(3, mixUps);
+    notes.push(order.noChili && selected.has('chili') ? 'They asked for no chili.' : 'The ingredients didn’t match.');
   }
-  if (heat === 'burned') return 'The dish burned.';
-  if (heat !== 'ready') return 'The dish needed more time.';
-  if (order.egg) {
-    if (eggState === 'overcooked') return 'The egg overcooked.';
-    if (eggState === 'unset') return 'The egg white hadn’t set.';
-    if (eggState !== order.egg) {
-      return order.egg === 'runny' ? 'They wanted a runny yolk.' : 'They wanted the yolk well done.';
+  if (order.egg && selected.has('egg') && eggState !== order.egg) {
+    if (eggState === 'raw') {
+      deductions += 2;
+      notes.push('The egg white hadn’t set.');
+    } else {
+      deductions++;
+      notes.push(order.egg === 'runny' ? 'They wanted a runny yolk.' : 'They wanted the yolk well done.');
     }
   }
-  return '';
+  if (waited >= shift.waitGrace) {
+    deductions += 1 + Math.floor((waited - shift.waitGrace) / shift.waitStep);
+    notes.push('They waited too long.');
+  }
+  return { stars: Math.max(1, 5 - deductions), notes };
 }

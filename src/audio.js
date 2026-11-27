@@ -257,17 +257,6 @@ function schedule(event, detail) {
       rush(start + .058, .041, .09, 2900, 1620, { width: 1.15 });
       rush(start + .107, .23, .089, 1610, 3100, { width: .7 });
       break;
-    case 'wok-sizzle':
-      rush(start, .29, .043, 2970, 2250, { width: .53 });
-      rush(start + .096, .085, .025, 4310, 2910);
-      break;
-    case 'wok-ready':
-      rush(start, .17, .093, 1900, 4150);
-      sparkle([783.99, 1046.5], start + .061, { spacing: .044, amount: .047, length: .13 });
-      break;
-    case 'wok-burn':
-      rush(start, .27, .093, 4100, 720, { width: .68 });
-      break;
     case 'wok-served':
       tone(385, start, .11, .042, { wave: 'triangle', end: 160 });
       sparkle([987.77, 1318.51], start + .035, { spacing: .049, amount: .067, length: .15 });

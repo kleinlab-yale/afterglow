@@ -1,7 +1,7 @@
 import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
 import { createBicycleRun } from './bicycle-run.js?v=5';
 import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js?v=2';
-import { createWokRush } from './wok-rush.js?v=2';
+import { createWokRush } from './wok-rush.js?v=4';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
@@ -9,7 +9,7 @@ import {
 } from './progression.js?v=9';
 import { avatarMarkup } from './avatar.js?v=3';
 import { footwearPortrait } from './wardrobe-fits.js?v=1';
-import { unlockAudio, releaseAudio, playSound } from './audio.js?v=6';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=7';
 import { icon } from './icons.js?v=4';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
@@ -692,13 +692,14 @@ function showLives(level) {
 const puzzleSurfaces = [byId('main'), document.querySelector('.topbar')];
 const sideGames = new Map([
   ['bicycle', { chapter: CHAPTERS[0], availability: 'ride', create: createBicycleRun, screen: 'bicycle-view' }],
-  ['wok', { chapter: CHAPTERS[1], availability: 'shift', create: createWokRush, screen: 'wok-view' }],
-].filter(([, activity]) => byId(activity.screen)));
+  ['wok', { chapter: CHAPTERS[1], availability: 'shift', create: createWokRush, screen: 'wok-view', template: 'wok-station-template' }],
+].filter(([, activity]) => byId(activity.screen) && (!activity.template || byId(activity.template))));
 for (const [id, activity] of sideGames) {
   activity.button = byId(id + '-button');
   activity.clock = byId(id + '-clock');
   activity.game = activity.create(byId(activity.screen), {
     sound,
+    clockText,
     async onStart(level) {
       const allowed = await claimActivityAttempt(id, level);
       renderActivityControls();

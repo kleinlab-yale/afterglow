@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js';
-import { eggHeat, eggOrdersStart, ingredients, judgeWokOrder, wokHeat, wokShift } from './wok-rush-rules.js';
+import { eggDoneness, eggOrdersStart, ingredients, rateWokOrder, secondWokLevel, wokShift } from './wok-rush-rules.js';
 
 test('Wok Rush grows from three-ingredient orders to a faster, crowded final shift', () => {
   const opening = wokShift(26);
   const final = wokShift(169);
-  assert.deepEqual([opening.goal, opening.orders.length, opening.queue], [5, 7, false]);
-  assert.deepEqual([final.goal, final.orders.length, final.queue], [7, 8, true]);
-  assert.ok(final.patience < opening.patience);
-  assert.ok(final.burnedAt - final.readyAt < opening.burnedAt - opening.readyAt);
+  assert.deepEqual([opening.orders.length, opening.duration, opening.queueSize], [5, 120_000, 1]);
+  assert.deepEqual([final.orders.length, final.duration, final.queueSize], [5, 60_000, 2]);
+  assert.equal(wokShift(secondWokLevel - 1).stationCount, 1);
+  assert.equal(wokShift(secondWokLevel).stationCount, 2);
+  assert.ok(final.waitGrace < opening.waitGrace);
   assert.ok(opening.orders.every(order => order.ingredients.length === 3));
   assert.ok(final.orders.every(order => order.ingredients.length === (order.egg ? 6 : 5)));
   assert.ok(final.orders.some(order => order.noChili));
@@ -24,16 +25,18 @@ test('Wok Rush grows from three-ingredient orders to a faster, crowded final shi
   }
 });
 
-test('an order requires the exact ingredients and a cooked, unburned dish', () => {
+test('customer ratings distinguish small mistakes from the wrong dish', () => {
   const shift = wokShift(169);
   const order = shift.orders.find(order => order.noChili);
   const exact = new Set(order.ingredients);
-  const ready = wokHeat(shift, shift.readyAt, 310);
-  assert.equal(judgeWokOrder(order, exact, ready, order.egg), '');
-  assert.equal(judgeWokOrder(order, new Set([...exact, 'chili']), ready, order.egg), 'They asked for no chili.');
-  assert.equal(judgeWokOrder(order, new Set(order.ingredients.slice(1)), ready, order.egg), 'The ingredients didn’t match.');
-  assert.equal(judgeWokOrder(order, exact, wokHeat(shift, shift.readyAt, 309), order.egg), 'The dish needed more time.');
-  assert.equal(judgeWokOrder(order, exact, wokHeat(shift, shift.burnedAt, 600), order.egg), 'The dish burned.');
+  const rate = (selected, egg = order.egg) => rateWokOrder(shift, order, selected, egg, 0);
+  assert.deepEqual(rate(exact), { stars: 5, notes: [] });
+  assert.deepEqual(rate(new Set([...exact, 'chili'])), { stars: 4, notes: ['They asked for no chili.'] });
+  assert.deepEqual(rate(new Set(order.ingredients.slice(1))), { stars: 4, notes: ['The ingredients didn’t match.'] });
+  assert.equal(rate(new Set(order.ingredients.slice(2))).stars, 3);
+  assert.equal(rate(new Set()).stars, 1);
+  const opening = wokShift(26);
+  assert.equal(rateWokOrder(opening, opening.orders[0], new Set(['chili']), null, 0).stars, 2);
 });
 
 test('egg lessons cook the same recipe with two yolk requests', () => {
@@ -47,20 +50,29 @@ test('egg lessons cook the same recipe with two yolk requests', () => {
   assert.ok(wokShift(169).orders.filter(order => order.egg).length > orders.length);
 });
 
-test('egg doneness depends on its own age and both cooking windows must be met', () => {
+test('an egg goes from raw to runny at five seconds and firm at fifteen', () => {
+  assert.equal(eggDoneness(0), 'raw');
+  assert.equal(eggDoneness(4_999), 'raw');
+  assert.equal(eggDoneness(5_000), 'runny');
+  assert.equal(eggDoneness(14_999), 'runny');
+  assert.equal(eggDoneness(15_000), 'firm');
+  assert.equal(eggDoneness(50_000), 'firm');
+});
+
+test('egg doneness and the customer’s wait affect the rating independently', () => {
   const shift = wokShift(169);
   const runny = shift.orders.find(order => order.egg === 'runny');
   const firm = shift.orders.find(order => order.egg === 'firm');
-  const serveAt = shift.readyAt + 100;
-  const ready = wokHeat(shift, serveAt, 900);
-  const { setAt, firmAt, overcookedAt } = shift.eggTiming;
-  assert.equal(judgeWokOrder(runny, new Set(runny.ingredients), ready, eggHeat(shift, setAt - 1)), 'The egg white hadn’t set.');
-  assert.equal(judgeWokOrder(runny, new Set(runny.ingredients), ready, eggHeat(shift, serveAt)), 'They wanted a runny yolk.');
-  assert.equal(judgeWokOrder(runny, new Set(runny.ingredients), ready, eggHeat(shift, setAt)), '');
-  assert.equal(judgeWokOrder(firm, new Set(firm.ingredients), ready, eggHeat(shift, firmAt - 1)), 'They wanted the yolk well done.');
-  assert.equal(judgeWokOrder(firm, new Set(firm.ingredients), ready, eggHeat(shift, firmAt)), '');
-  assert.equal(judgeWokOrder(firm, new Set(firm.ingredients), ready, eggHeat(shift, overcookedAt)), 'The egg overcooked.');
-  assert.equal(judgeWokOrder(firm, new Set(firm.ingredients), 'burned', 'firm'), 'The dish burned.');
+  const rate = (order, egg, waited) => rateWokOrder(shift, order, new Set(order.ingredients), egg, waited);
+  assert.deepEqual(rate(runny, 'raw', 0), { stars: 3, notes: ['The egg white hadn’t set.'] });
+  assert.deepEqual(rate(runny, 'firm', 0), { stars: 4, notes: ['They wanted a runny yolk.'] });
+  assert.deepEqual(rate(firm, 'runny', 0), { stars: 4, notes: ['They wanted the yolk well done.'] });
+  assert.equal(rate(runny, 'runny', shift.waitGrace - 1).stars, 5);
+  assert.deepEqual(rate(firm, 'firm', shift.waitGrace), { stars: 4, notes: ['They waited too long.'] });
+  assert.deepEqual(rate(runny, 'firm', shift.waitGrace), {
+    stars: 3, notes: ['They wanted a runny yolk.', 'They waited too long.'],
+  });
+  assert.equal(rate(firm, 'firm', shift.waitGrace + shift.waitStep).stars, 3);
 });
 
 test('Wok Rush has an independent two-hour attempt window on each Modern Beijing level', async () => {

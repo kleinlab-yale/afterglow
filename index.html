@@ -26,9 +26,9 @@
   <link rel="manifest" href="./afterglow.webmanifest">
   <link rel="icon" href="./assets/mark.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="./assets/touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=20">
   <script type="module">
-    import('./src/app.js?v=20').catch(error => {
+    import('./src/app.js?v=22').catch(error => {
       console.error('Afterglow failed to start', error);
       const retry = document.getElementById('retry-load');
       retry.querySelector('button').addEventListener('click', () => window.location.reload());
@@ -187,50 +187,49 @@
     <div class="wok-layout">
       <header class="wok-hud">
         <button type="button" class="ride-exit" id="wok-exit" aria-label="Return to puzzle">‹ <span>Puzzle</span></button>
-        <span id="wok-customer-count"></span>
-        <strong id="wok-score"></strong>
+        <div class="wok-shift-time">
+          <time id="wok-shift-clock" role="timer" aria-label="Time left in the shift">2:00</time>
+          <progress id="wok-shift-progress" max="1" value="1" aria-label="Time remaining in the shift"></progress>
+        </div>
+        <div class="wok-scoreboard"><strong id="wok-score"></strong><span id="wok-customer-count"></span></div>
       </header>
       <div class="wok-floor">
         <span class="wok-guest wok-preview-guest" id="wok-preview-guest" aria-hidden="true"></span>
-        <div class="wok-service">
-          <div class="wok-order" aria-label="Current order">
-            <span class="wok-guest" id="wok-guest" aria-hidden="true"></span>
-            <div class="wok-order-details">
-              <h2 id="wok-order-name"></h2>
-              <div class="wok-order-list" id="wok-order-list"></div>
-              <strong class="wok-restriction" id="wok-restriction" hidden>No chili</strong>
-              <p class="wok-egg-tip" id="wok-egg-tip" hidden></p>
-              <progress id="wok-patience" max="1" value="1" aria-label="Customer patience"></progress>
-            </div>
-          </div>
-          <div class="wok-queue" id="wok-queue" aria-label="Waiting customer" hidden>
-            <span class="wok-guest" id="wok-queue-guest" aria-hidden="true"></span>
-            <div class="wok-next-order">
-              <span>Up next</span>
-              <div class="wok-order-list" id="wok-queue-list"></div>
-              <strong class="wok-restriction" id="wok-queue-restriction" hidden>No chili</strong>
-              <progress id="wok-queue-patience" max="1" value="1" aria-label="Waiting customer patience"></progress>
-            </div>
-          </div>
+        <div class="wok-queue" id="wok-queue" aria-label="Waiting customers" hidden>
+          <p>In line</p>
+          <ol id="wok-queue-list"></ol>
         </div>
-        <div class="wok-station" id="wok-station-focus" tabindex="-1" aria-label="Cooking station. Press 1 through 8 to add ingredients and Enter to serve.">
-          <div class="wok-cookware">
-            <img class="wok-pan" src="./assets/wok-pan.png" alt="" loading="lazy" decoding="async">
-            <div class="wok-steam" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="wok-dish" id="wok-dish" aria-hidden="true"></div>
-          </div>
-          <div class="wok-cooking">
-            <p id="wok-feedback" role="status"></p>
-            <div class="wok-heat-status">
-              <p id="wok-heat" aria-live="polite">Wok empty</p>
-              <p id="wok-egg-heat" aria-live="polite" hidden></p>
+        <div class="wok-stations" id="wok-stations"></div>
+        <template id="wok-station-template">
+          <section class="wok-station" tabindex="-1" aria-label="Cooking station">
+            <div class="wok-order">
+              <span class="wok-guest" aria-hidden="true"></span>
+              <div class="wok-order-details">
+                <h2 class="wok-order-name"></h2>
+                <div class="wok-order-list"></div>
+                <strong class="wok-restriction" hidden>No chili</strong>
+                <p class="wok-egg-tip" hidden></p>
+                <p class="wok-active-wait"></p>
+              </div>
             </div>
-            <div class="wok-actions">
-              <button type="button" id="wok-clear">Clear wok</button>
-              <button type="button" id="wok-serve" aria-disabled="true">Serve</button>
+            <div class="wok-worktop">
+              <button type="button" class="wok-cookware" aria-pressed="false">
+                <img class="wok-pan" src="./assets/wok-pan.png" alt="" loading="lazy" decoding="async">
+                <span class="wok-steam" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="wok-dish" aria-hidden="true"></span>
+                <span class="wok-pan-caption" aria-hidden="true"></span>
+              </button>
+              <div class="wok-cooking">
+                <p class="wok-feedback" role="status"></p>
+                <p class="wok-egg-state" aria-live="polite"></p>
+                <div class="wok-actions">
+                  <button type="button" class="wok-clear">Clear wok</button>
+                  <button type="button" class="wok-serve" aria-disabled="true">Serve</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </section>
+        </template>
       </div>
       <div class="wok-tray" id="wok-tray" role="group" aria-label="Ingredients"></div>
     </div>
@@ -238,6 +237,7 @@
       <p class="ride-location">Modern Beijing</p>
       <h1 id="wok-result">Wok Rush</h1>
       <p id="wok-instructions" role="status"></p>
+      <ul id="wok-reviews" aria-label="Customer ratings" hidden></ul>
       <button type="button" id="wok-action" class="ride-action">Start shift</button>
       <p class="wok-attempt-note">One shift every 2 hours on this level.</p>
     </div>
