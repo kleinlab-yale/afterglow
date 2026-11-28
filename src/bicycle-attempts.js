@@ -1,5 +1,5 @@
 import { CHAPTERS } from './journey.js?v=1';
-import { LIFE_REFILL_HOURS } from './play-resources.js?v=6';
+import { LIFE_REFILL_HOURS } from './play-resources.js?v=7';
 
 const WAIT_MS = LIFE_REFILL_HOURS * 60 * 60 * 1000;
 const sessionDeadlines = new Map();

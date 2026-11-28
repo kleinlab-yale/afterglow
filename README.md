@@ -14,7 +14,9 @@ To open Afterglow without Safari’s bars, use Safari’s Share menu and tap **A
 
 Earlier saves keep their coins, purchases, and completed level numbers. A purchased piece becomes wearable at its current unlock level. Journey lets you replay the redesigned Lantern Lane with the cloth objective.
 
-Mei can wear a necklace, earrings, hair bow, and bag together with any outfit. Use **Try on** to preview an unlocked item, **Buy** to add it to the wardrobe, and **Wear this** when you want Mei to put it on. Each pair of shoes has complete portraits with fitted outfits, including Worn Denim. Choose an outfit in the shoe preview and use **Wear with** to change both together. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
+Move limits tighten after the first ten levels and again in Modern Beijing. From Level 26 onward, clearing patches also comes with a collection goal. Rounds already underway keep the board, goals, and moves they started with.
+
+Mei can wear a necklace, earrings, hair bow, and bag together with any outfit. Use **Try on** to preview an unlocked item, **Buy** to add it to the wardrobe, and **Wear this** when you want Mei to put it on. Fresh Laces, Resoled Sneakers, and Terracotta Flats have full portraits with all five Hutong outfits. Later shoes offer **Choose outfit** when they need a different fit. Use **Wear with** in the preview to confirm the outfit and shoes together. Each chapter has its own scenery. An equipped ride can change the scene in its chapter, and an equipped local property becomes her wardrobe setting. The results screen previews newly unlocked upgrades and destinations.
 
 Run `npm test` to check the puzzle engine, wardrobe progression, and play resources.
 

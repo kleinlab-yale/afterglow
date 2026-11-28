@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=4';
+import { createGame, findHint, levelForSavedBoard, LEVELS, playSwap } from './engine.js?v=5';
 import {
   MAX_LIVES, STARS_PER_SUPERNOVA, lifeStatus, loadPlayResources, loseLife,
   rewardCharge, savePlayResources, setRound, useCharge,
@@ -103,6 +103,28 @@ test('in-flight and lost rounds use canonical levels and retain a complete snaps
     assert.equal(legacyRound.game.moves, 26);
     assert.equal(legacyRound.game.remaining.frost, 49);
     assert.equal(capped.nextLifeAt, null);
+
+    const updated = createGame(33);
+    const previousLevel = levelForSavedBoard(33, updated.board, false, true);
+    const previousGame = { ...updated, level: 33, moves: previousLevel.moves - 1, remaining: previousLevel.goals };
+    saved = JSON.stringify({ ...fresh(), version: 2, firecrackers: 2, round: { game: previousGame, boosted: false } });
+    const previous = loadPlayResources();
+    assert.equal(previous.round.game.moves, 30);
+    assert.ok(previous.round.game.level.previousBalance);
+    assert.deepEqual(previous.round.game.remaining, { frost: 16 });
+    assert.deepEqual(previous.round.game.board, updated.board.map(cell => cell && ({ ...cell, power: undefined })));
+    assert.equal(previous.firecrackers, 2);
+
+    const turn = playSwap(previous.round.game, ...findHint(previous.round.game.board, previous.round.game.remaining));
+    const resumed = savePlayResources(setRound(previous, turn.game));
+    assert.equal(JSON.parse(saved).version, 3);
+    assert.equal(JSON.parse(saved).round.previousBalance, true);
+    assert.deepEqual(loadPlayResources(), resumed);
+
+    savePlayResources(setRound(resumed, updated));
+    assert.equal(JSON.parse(saved).round.previousBalance, undefined);
+    assert.deepEqual(loadPlayResources().round.game.remaining, { mint: 18, frost: 16 });
+    assert.equal(loadPlayResources().round.game.moves, 19);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;

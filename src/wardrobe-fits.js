@@ -1,7 +1,9 @@
+const hutongLooks = ['starter', 'patched', 'cotton', 'market', 'workwear'];
+
 const footwearFits = {
-  'new-laces': ['patched', 'market', 'starter'],
-  'resoled-sneakers': ['cotton', 'starter'],
-  'market-flats': ['market', 'starter'],
+  'new-laces': hutongLooks,
+  'resoled-sneakers': hutongLooks,
+  'market-flats': hutongLooks,
   'street-trainers': ['workwear', 'starter'],
   'work-boots': ['workwear', 'starter'],
   'city-loafers': ['linen', 'starter'],

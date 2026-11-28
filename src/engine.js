@@ -1,4 +1,5 @@
 import { levelTitle } from './journey.js?v=1';
+import { moveLimits, tunedOpenings } from './campaign-balance.js?v=1';
 
 export const SIZE = 7;
 const CELL_COUNT = SIZE * SIZE;
@@ -63,12 +64,18 @@ const introductoryRounds = [
   { moves: 34, goals: { orange: 13, violet: 12 }, patchRadius: 3 },
 ];
 
-function campaignLevel(id, shaped = true, legacy = false) {
+function moveBudget(id, originalMoves, previousBalance) {
+  const moves = moveLimits[id - introductoryRounds.length - 1];
+  if (moves === undefined) return { moves: originalMoves };
+  return previousBalance ? { moves: originalMoves, previousBalance: true } : { moves, previousMoves: originalMoves };
+}
+
+function campaignLevel(id, shaped = true, legacy = false, previousBalance = false) {
   const title = levelTitle(id);
   if ((id === 1 && legacy) || id === CAMPAIGN_LENGTH) {
     const first = id === 1;
     return {
-      id, title, moves: first ? 27 : 39,
+      id, title, ...moveBudget(id, first ? 27 : 39, previousBalance),
       goals: first ? { frost: CELL_COUNT } : { rose: 22, violet: 22, frost: CELL_COUNT },
       surface: first ? 'fabric' : 'frost',
       ...(first && { legacyOpening: true }),
@@ -95,7 +102,9 @@ function campaignLevel(id, shaped = true, legacy = false) {
   const pattern = patchPatterns[Math.floor(id / 3) % patchPatterns.length];
   const frost = patches ? allSlots.filter(index => !holes.includes(index) && pattern(rowOf(index), columnOf(index))) : [];
   const colorStart = (id + Math.floor(id / TILES.length)) % TILES.length;
-  const goals = Object.fromEntries(Array.from({ length: colors }, (_, index) => {
+  // Include a collection goal on patch rounds from Modern Beijing onward.
+  const colorGoals = colors || (id >= 26 && !previousBalance ? 1 : 0);
+  const goals = Object.fromEntries(Array.from({ length: colorGoals }, (_, index) => {
     const tile = TILES[(colorStart + index * 2) % TILES.length];
     return [tile.id, 13 + difficulty * 2 + (id + index * 7) % 6];
   }));
@@ -104,7 +113,7 @@ function campaignLevel(id, shaped = true, legacy = false) {
   return {
     id,
     title,
-    moves: moves + Math.floor(difficulty / 2),
+    ...moveBudget(id, moves + Math.floor(difficulty / 2), previousBalance),
     goals,
     frost,
     holes,
@@ -143,11 +152,12 @@ const shapedOpenings = [
 
 export const LEVELS = Array.from({ length: CAMPAIGN_LENGTH }, (_, index) => campaignLevel(index + 1));
 
-export function levelForSavedBoard(id, board, intro = false) {
+export function levelForSavedBoard(id, board, intro = false, previousBalance = false) {
   const level = LEVELS[id - 1];
   const shaped = !level.holes.length || board.some(cell => cell === null);
   const legacy = level.intro && !intro;
-  if (legacy || !shaped) return campaignLevel(id, shaped, legacy);
+  const oldBalance = previousBalance && level.previousMoves !== undefined;
+  if (legacy || !shaped || oldBalance) return campaignLevel(id, shaped, legacy, oldBalance);
   return level;
 }
 
@@ -457,7 +467,7 @@ function startingBoard(frost, seed, holes = new Set()) {
 export function createGame(levelId = 1, seed) {
   const level = LEVELS.find(({ id }) => id === levelId) ?? LEVELS[0];
   const shapedSeed = level.shape ? shapedOpenings.findIndex(ids => ids.includes(level.id)) + 1 : 0;
-  const alternate = shapedSeed || alternateOpenings.findIndex(ids => ids.includes(level.id)) + 1;
+  const alternate = tunedOpenings[level.id] ?? (shapedSeed || alternateOpenings.findIndex(ids => ids.includes(level.id)) + 1);
   const defaultSeed = level.id === 1 ? 137 : (Math.imul(level.id + CAMPAIGN_LENGTH * alternate, 0x9e3779b9) >>> 0);
   const { board, rng } = startingBoard(new Set(level.frost), (seed >>> 0) || defaultSeed, new Set(level.holes));
   if (level.id === 4) board[3 * SIZE + 3].power = 'firecracker';

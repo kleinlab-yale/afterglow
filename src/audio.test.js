@@ -11,9 +11,16 @@ function mockAudio(t) {
     currentTime = 0;
     sampleRate = 100;
     starts = 0;
+    noiseBursts = [];
     destination = {};
     constructor() { contexts.push(this); }
-    createBuffer() { return { getChannelData: () => new Float32Array(48) }; }
+    createBuffer(_, length, rate) {
+      return { duration: length / rate, getChannelData: () => new Float32Array(length) };
+    }
+    createBufferSource() {
+      return { connect() {}, start: (time, offset, duration) => { this.noiseBursts.push({ time, offset, duration }); } };
+    }
+    createBiquadFilter() { return { Q: {}, frequency: param(), connect() {} }; }
     createDynamicsCompressor() {
       return { threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {} };
     }
@@ -72,4 +79,28 @@ test('a pending resume cannot block a later gesture or replay an old effect', as
   contexts[0].completeResume();
   await new Promise(setImmediate);
   assert.equal(contexts[1].starts, 1);
+});
+
+test('Supernova schedules separate charge, blast, and landing sounds within the noise buffer', async t => {
+  const { contexts } = mockAudio(t);
+  unlockAudio();
+  const audio = contexts[0];
+  audio.completeResume();
+  await new Promise(setImmediate);
+
+  playSound('supernova-charge');
+  const chargeTones = audio.starts;
+  assert.ok(chargeTones > 0);
+
+  audio.currentTime = .35;
+  playSound('supernova-blast');
+  assert.ok(audio.starts > chargeTones);
+  const blastTones = audio.starts;
+
+  audio.currentTime = 1.22;
+  playSound('supernova-landing');
+  assert.ok(audio.starts > blastTones);
+  assert.deepEqual(audio.noiseBursts.map(({ duration }) => duration), [.34, .42, .16, .25, .20]);
+  assert.ok(audio.noiseBursts.every(({ offset, duration }) => offset >= 0 && offset + duration <= .48));
+  assert.ok(audio.noiseBursts.at(-1).time > 1.22);
 });

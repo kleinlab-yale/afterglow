@@ -428,17 +428,32 @@ h1 {
 .puzzle-stage.major-hit { animation: major-impact .36s ease-out; }
 @keyframes major-flash { 0% { opacity: .95; scale: .45; } 35% { opacity: .64; } 100% { opacity: 0; scale: 1.2; } }
 @keyframes major-impact { 0%,100% { transform: translateX(0); } 18% { transform: translate(-4px, 2px); } 38% { transform: translate(3px, -2px); } 62% { transform: translate(-2px, 1px); } }
-.blast.supernova {
-  width: 115%;
-  height: 115%;
-  background: radial-gradient(circle, #fffbeb 0%,#ffd792ee 13%,#f493edaa 32%,#9a71ff4c 48%,transparent 70%);
-  box-shadow: none;
-  animation: supernova-wave .58s cubic-bezier(.17,.69,.27,1) both;
+.puzzle-stage.supernova-charging .board { animation: supernova-draw-in .35s ease-in both; }
+.puzzle-stage.supernova-hit {
+  --supernova-shake: clamp(7px, 2.4vmin, 14px);
+  animation: supernova-impact .70s ease-out both;
 }
-@keyframes supernova-wave {
-  from { scale: .03; opacity: 1; }
-  45% { scale: 1; opacity: .9; }
-  to { scale: 1.5; opacity: 0; }
+.puzzle-stage.supernova-landing { animation: supernova-landing .34s ease-out both; }
+@keyframes supernova-draw-in {
+  from { transform: scale(1); }
+  45% { transform: translate(-1px, 1px) scale(.987); }
+  72% { transform: translate(1px, -1px) scale(.979); }
+  to { transform: scale(.969); }
+}
+@keyframes supernova-impact {
+  0%, 100% { transform: none; }
+  9% { transform: translate(calc(-1 * var(--supernova-shake)), 4px) rotate(-1.05deg); }
+  20% { transform: translate(var(--supernova-shake), -5px) rotate(.9deg); }
+  33% { transform: translate(calc(-.75 * var(--supernova-shake)), 5px) rotate(-.68deg); }
+  47% { transform: translate(calc(.55 * var(--supernova-shake)), -3px) rotate(.49deg); }
+  62% { transform: translate(calc(-.36 * var(--supernova-shake)), 2px) rotate(-.32deg); }
+  78% { transform: translate(calc(.20 * var(--supernova-shake)), -1px) rotate(.18deg); }
+}
+@keyframes supernova-landing {
+  0%, 100% { transform: none; }
+  20% { transform: translate(2px, 5px); }
+  46% { transform: translate(-2px, -2px); }
+  68% { transform: translate(1px, 1px); }
 }
 @keyframes stage-flash { 0% { opacity: .76; } 100% { opacity: 0; } }
 @keyframes stage-impact { 0%,100% { transform: translateX(0); } 23% { transform: translateX(-2px); } 48% { transform: translateX(2px); } 72% { transform: translateX(-1px); } }
@@ -649,6 +664,7 @@ h1 {
 .tile.charging .gem { animation: power-charge .19s cubic-bezier(.28,.08,.64,1) both; }
 .tile.blast-clearing .gem { animation: power-pop .25s ease-out var(--effect-delay, 0ms) both; }
 .puzzle-stage.major-hit .tile.blast-clearing .gem { animation-duration: .35s; }
+.puzzle-stage.supernova-hit .tile.blast-clearing .gem { animation-duration: .43s; }
 @keyframes power-charge {
   to { transform: scale(1.22); filter: brightness(1.55) drop-shadow(0 0 7px #ffef9d) drop-shadow(0 0 12px #ffa35b); }
 }
@@ -698,6 +714,16 @@ h1 {
   21% { scale: 1.24; }
   to { transform: translate(var(--scatter-x),var(--scatter-y)) rotate(124deg) scale(.3); opacity: 0; }
 }
+.puzzle-stage.supernova-hit .spark {
+  --spark-size: clamp(7px, 1.5vmin, 10px);
+  animation-name: supernova-scatter;
+  animation-duration: .61s;
+}
+@keyframes supernova-scatter {
+  from { transform: translate(-50%, -50%) scale(.65); opacity: 0; }
+  13% { opacity: 1; }
+  to { transform: translate(var(--scatter-x), var(--scatter-y)) rotate(155deg) scale(.22); opacity: 0; }
+}
 .blast {
   position: absolute;
   left: var(--x);
@@ -738,6 +764,48 @@ h1 {
   background: radial-gradient(circle, #fff 2%, #9ae5ffbd 13%, #824ddf22 45%, #e785ee44 51%, transparent 67%);
 }
 .blast.prism::after { border-color: #dafaff; box-shadow: 0 0 18px #90e5ff, inset 0 0 18px #add0ff; }
+.supernova-core {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 36%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6d3 0%, #ffd68dd9 12%, #fb98fa94 27%, #8b70ff50 44%, transparent 65%);
+  animation: supernova-core .35s ease-in both;
+}
+@keyframes supernova-core {
+  from { scale: 1.6; opacity: .25; }
+  to { scale: .57; opacity: 1; }
+}
+.blast.supernova {
+  width: 133%;
+  height: 133%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbeb 0%, #ffd792d8 12%, #f493ed84 27%, #9a71ff38 45%, transparent 63%);
+  animation: supernova-wave .77s cubic-bezier(.14,.61,.26,1) both;
+}
+.blast.supernova::before,
+.blast.supernova::after {
+  content: "";
+  position: absolute;
+  inset: 16%;
+  border: 3px solid #fff3cf;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 0 14px #fba0fc, inset 0 0 11px #ffda9a;
+}
+.blast.supernova::after {
+  inset: 27%;
+  border: 2px solid #d5ccff;
+  box-shadow: 0 0 16px #9e97ff;
+}
+@keyframes supernova-wave {
+  from { scale: .08; opacity: 1; }
+  33% { opacity: .85; }
+  to { scale: 1.56; opacity: 0; }
+}
 @keyframes blast-line { 0% { opacity: 1; height: 8px; } 38% { opacity: .91; height: 32px; } 100% { opacity: 0; height: 3px; } }
 @keyframes blast-ring { 0% { opacity: 1; transform: translate(-50%,-50%) scale(.24); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.23); } }
 .combo-callout {
@@ -762,6 +830,12 @@ h1 {
 .combo-callout:empty { display: none; }
 .combo-callout.is-special { top: 17%; color: #ffeac7; }
 .combo-callout.is-showstopper { color: #fff3fe; }
+.combo-callout.is-supernova {
+  top: 20%;
+  color: #fff4ce;
+  text-shadow: 0 2px 4px #281038, 0 0 10px #831e74, 0 0 24px #683ad3;
+}
+.combo-callout.is-supernova .combo-title { font-size: clamp(31px, 6.5vw, 58px); }
 .combo-callout.pop { animation: combo-pop .755s ease-out both; }
 @keyframes combo-pop {
   0% { scale: .76; opacity: 0; }

@@ -5,7 +5,7 @@ import {
   CHAPTERS, ITEMS, LEVEL_COUNT, getLook, getChapter, getProgressScenes, chapterForLevel, chapterEndLevel, equipItem, itemStatus, purchaseItem, recordWin,
   resetProgress, rewardForWin, unequipItem,
 } from './progression.js';
-import { footwearPortrait } from './wardrobe-fits.js?v=1';
+import { footwearPortrait } from './wardrobe-fits.js?v=2';
 
 test('the first clear pays for a repair and leaves early tailoring locked', () => {
   const first = recordWin(resetProgress(), 1, 10, 2500);
@@ -140,16 +140,33 @@ test('a necklace worn in an older save moves to the necklace slot', async () => 
 
 test('shoes need a full portrait with the worn outfit and remain owned after a change', () => {
   let state = resetProgress();
-  for (let level = 1; level <= 16; level++) state = recordWin(state, level, 0, 1000).state;
-  for (const id of ['new-laces', 'cotton-layers', 'market-layers']) state = purchaseItem(state, id);
+  for (let level = 1; level <= 72; level++) state = recordWin(state, level, 0, 1000).state;
+  for (const id of ['city-loafers', 'cotton-layers', 'pressed-linen']) state = purchaseItem(state, id);
 
-  state = equipItem(state, 'new-laces');
-  assert.equal(itemStatus(state, 'new-laces'), 'equipped');
-  state = equipItem(state, 'market-layers');
-  assert.equal(itemStatus(state, 'new-laces'), 'equipped');
+  state = equipItem(state, 'pressed-linen');
+  state = equipItem(state, 'city-loafers');
+  assert.equal(itemStatus(state, 'city-loafers'), 'equipped');
   state = equipItem(state, 'cotton-layers');
-  assert.equal(itemStatus(state, 'new-laces'), 'owned');
-  assert.equal(equipItem(state, 'new-laces'), state);
+  assert.equal(itemStatus(state, 'city-loafers'), 'owned');
+  assert.equal(equipItem(state, 'city-loafers'), state);
+});
+
+test('buying Terracotta Flats keeps Cotton Layers equipped, and the flats stay on across early outfits', () => {
+  let state = resetProgress();
+  for (let level = 1; level <= 23; level++) state = recordWin(state, level, 8, 1000).state;
+  const looks = ['fresh-patches', 'cotton-layers', 'market-layers', 'chambray-workwear'];
+  for (const id of looks) state = purchaseItem(state, id);
+  state = equipItem(state, 'cotton-layers');
+  state = purchaseItem(state, 'market-flats');
+  assert.deepEqual(state.equipped, { look: 'cotton-layers' });
+  state = equipItem(state, 'market-flats');
+  assert.deepEqual(state.equipped, { look: 'cotton-layers', shoes: 'market-flats' });
+  for (const look of looks) {
+    state = equipItem(state, look);
+    assert.deepEqual(state.equipped, { look, shoes: 'market-flats' });
+  }
+  state = unequipItem(state, 'chambray-workwear');
+  assert.deepEqual(state.equipped, { shoes: 'market-flats' });
 });
 
 test('every pair has a fitted portrait for Worn Denim and for a second catalog outfit', () => {
@@ -158,7 +175,18 @@ test('every pair has a fitted portrait for Worn Denim and for a second catalog o
     assert.ok(footwearPortrait('starter', shoe.id), shoe.name);
     const fits = outfits.map(look => footwearPortrait(look, shoe.id)).filter(Boolean);
     assert.ok(fits.length >= 2, shoe.name);
-    for (const fit of fits) assert.ok(existsSync(new URL(`../assets/${fit}.png`, import.meta.url)), fit);
+    for (const fit of fits) {
+      const file = fit.startsWith('mei-starter-') ? `${fit}-worn` : fit;
+      assert.ok(existsSync(new URL(`../assets/${file}.png`, import.meta.url)), fit);
+    }
+  }
+});
+
+test('the three Hutong shoes fit every Hutong outfit', () => {
+  for (const shoe of ['new-laces', 'resoled-sneakers', 'market-flats']) {
+    for (const look of ['starter', 'patched', 'cotton', 'market', 'workwear']) {
+      assert.ok(footwearPortrait(look, shoe), `${shoe} fits ${look}`);
+    }
   }
 });
 

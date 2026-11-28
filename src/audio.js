@@ -193,6 +193,26 @@ function schedule(event, detail) {
       }
       break;
     }
+    case 'supernova-charge':
+      rush(start, .34, .27, 410, 5200, { width: 1.35 });
+      tone(84, start, .34, .20, { wave: 'triangle', end: 530, attack: .16 });
+      tone(217, start + .12, .22, .095, { end: 1420, attack: .08 });
+      break;
+    case 'supernova-blast':
+      tone(154, start, .46, .42, { wave: 'triangle', end: 47, attack: .005 });
+      tone(94, start + .016, .52, .28, { end: 39, attack: .014 });
+      rush(start, .42, .43, 6300, 310, { type: 'lowpass' });
+      rush(start + .051, .16, .21, 4900, 1450);
+      rush(start + .182, .25, .17, 2350, 410);
+      sparkle([523.25, 698.46, 1046.5, 1396.91, 2093], start + .115, {
+        spacing: .049, amount: .132, length: .26,
+      });
+      break;
+    case 'supernova-landing':
+      tone(179, start, .27, .31, { wave: 'triangle', end: 52, attack: .006 });
+      rush(start, .20, .24, 2340, 375, { type: 'lowpass' });
+      tone(241, start + .083, .18, .15, { end: 65 });
+      break;
     case 'create':
       sparkle(powers.includes('prism') ? NOTES.slice(2) : [659.25, 880, 1174.66], start, {
         spacing: .054, amount: .112, length: .19,

@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGame, findHint, findHintPreview, levelForSavedBoard, LEVELS, playSwap, SIZE, TILES, useFirecracker, useSupernova } from './engine.js?v=4';
+import { createGame, findHint, findHintPreview, levelForSavedBoard, LEVELS, playSwap, SIZE, TILES, useFirecracker, useSupernova } from './engine.js?v=5';
 
 function fixture(level = 1) {
   const game = createGame(level);
@@ -36,7 +36,25 @@ test('all 365 rounds have a reproducible opening and a winning hint path', () =>
     }
     equal(game.status, 'won', title);
     if (id > 10) ok(game.level.moves - game.moves >= 8, `Level ${id} has a substantial path`);
-    ok(game.moves >= (id <= 10 ? 12 : 4), `Level ${id} allows mistakes`);
+    const minimumSpareMoves = id <= 10 ? 12 : id < 26 ? 4 : 2;
+    ok(game.moves >= minimumSpareMoves, `Level ${id} allows mistakes`);
+    if (id >= 26) {
+      ok(game.moves <= 7, `Level ${id} has a tighter margin`);
+      ok(game.level.moves <= game.level.previousMoves - 2, `Level ${id} has fewer moves`);
+    }
+  }
+});
+
+test('one Large Firecracker helps on the Modern Beijing patch rounds without clearing the opening', () => {
+  for (const id of [26, 33, 40]) {
+    const game = createGame(id);
+    ok(game.remaining.frost > 0);
+    const color = Object.keys(game.remaining).find(key => key !== 'frost');
+    ok(game.remaining[color] > 9, `Level ${id} includes a collection goal`);
+    const placements = game.board.flatMap((cell, index) => cell ? [useFirecracker(game, index)] : []);
+    ok(placements.some(({ game: next }) => next.remaining.frost < game.remaining.frost
+      && next.remaining[color] < game.remaining[color]), `A well-placed blast helps both goals on Level ${id}`);
+    ok(placements.every(({ game: next }) => next.status === 'playing' && next.moves === game.moves));
   }
 });
 

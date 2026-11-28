@@ -1,6 +1,6 @@
-import { LEVELS } from './engine.js?v=4';
+import { LEVELS } from './engine.js?v=5';
 import { CHAPTERS, chapterForLevel } from './journey.js?v=1';
-import { footwearPortrait } from './wardrobe-fits.js?v=1';
+import { footwearPortrait } from './wardrobe-fits.js?v=2';
 
 export { CHAPTERS, chapterForLevel };
 
@@ -265,7 +265,8 @@ function validLevel(level) {
 }
 
 function validSpareMoves(level, movesLeft) {
-  return Math.min(LEVELS[level - 1].moves, nonnegativeInteger(movesLeft));
+  const { moves, previousMoves = moves } = LEVELS[level - 1];
+  return Math.min(Math.max(moves, previousMoves), nonnegativeInteger(movesLeft));
 }
 
 function keepFittedShoes(equipped) {

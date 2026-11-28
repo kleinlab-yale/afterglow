@@ -1,22 +1,22 @@
-import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=4';
+import { SIZE, TILES, LEVELS, createGame, findHintPreview, playSwap, useSupernova, firecrackerArea, useFirecracker } from './engine.js?v=5';
 import { createBicycleRun } from './bicycle-run.js?v=5';
-import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js?v=2';
+import { activityAttemptSeconds, claimActivityAttempt } from './bicycle-attempts.js?v=3';
 import { createWokRush } from './wok-rush.js?v=5';
 import {
   CHAPTERS, ITEMS, loadProgress, saveProgress, getAvatar, getEquippedItem,
   chapterForLevel, chapterEndLevel, getChapter, getProgressScenes,
   itemStatus, equipItem, unequipItem, purchaseItem, recordWin, setSound,
-} from './progression.js?v=10';
-import { avatarMarkup } from './avatar.js?v=4';
-import { footwearPortrait } from './wardrobe-fits.js?v=1';
-import { unlockAudio, releaseAudio, playSound } from './audio.js?v=7';
+} from './progression.js?v=12';
+import { avatarMarkup } from './avatar.js?v=5';
+import { footwearPortrait } from './wardrobe-fits.js?v=2';
+import { unlockAudio, releaseAudio, playSound } from './audio.js?v=8';
 import { icon } from './icons.js?v=4';
 import { bindBoardGestures } from './gestures.js?v=2';
 import { showLightning } from './lightning.js';
 import {
   MAX_LIVES, LIFE_REFILL_HOURS, STARS_PER_SUPERNOVA, loadPlayResources, savePlayResources,
   lifeStatus, loseLife, rewardCharge, useCharge, setRound,
-} from './play-resources.js?v=6';
+} from './play-resources.js?v=7';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -27,6 +27,9 @@ const dialog = byId('game-dialog');
 const message = byId('game-message');
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const stageEffects = ['big-drop', 'power-hit', 'major-hit', 'supernova-charging', 'supernova-hit', 'supernova-landing'];
+const supernovaChargeMs = 350;
+const supernovaHitMs = 690;
 const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const defaultPieces = Object.fromEntries(TILES.map(tile => [tile.id, tile]));
@@ -321,7 +324,7 @@ function startLevel(level, focus = true, cached) {
   gestures.cancel();
   clearTimeout(comboTimer);
   clearTimeout(impactTimer);
-  stage.classList.remove('big-drop', 'power-hit', 'major-hit');
+  stage.classList.remove(...stageEffects);
   effects.replaceChildren();
   combo.textContent = '';
   combo.classList.remove('pop');
@@ -385,6 +388,10 @@ function activeLook() {
   return getEquippedItem(progress, 'look') ?? defaultLook;
 }
 
+function needsFittedOutfit(item) {
+  return item.slot === 'shoes' && !footwearPortrait(activeLook().art, item.id);
+}
+
 function ownedShoeFits(shoe) {
   return stock.filter(look => look.slot === 'look' && footwearPortrait(look.art, shoe.id)
     && ['owned', 'equipped'].includes(wardrobeStatus(look)));
@@ -435,23 +442,26 @@ function wardrobeButton(item, status, { detail, fit } = {}) {
   const starter = item.id === 'starter';
   const canWear = wearable(item);
   const alternate = fit && fit.id !== activeLook().id;
+  const chooseFit = status === 'owned' && !fit && needsFittedOutfit(item);
   const action = {
     equipped: { label: starter ? 'Currently worn' : canWear ? 'Remove' : 'In use', id: 'unequip', disabled: starter || !canWear },
-    owned: { label: alternate ? `Wear with ${fit.name}` : canWear ? 'Wear this' : 'Equip', id: 'equip' },
+    owned: chooseFit ? { label: 'Choose outfit', id: 'try-on' }
+      : { label: alternate ? `Wear with ${fit.name}` : canWear ? 'Wear this' : 'Equip', id: 'equip' },
     available: { label: `Buy ${coin} ${item.cost.toLocaleString()} <span class="sr-only">coins</span>`, id: 'purchase' },
     unaffordable: { label: `${coin} ${item.cost.toLocaleString()} needed`, disabled: true },
     locked: { label: `${icon('lock')} Clear Level ${item.level}`, disabled: true },
   }[status];
   const label = action.id === 'purchase' ? `Buy ${item.name} for ${item.cost} coins` : `${item.name}: ${action.label.replace(/<[^>]+>/g, '').trim()}`;
   const primary = status === 'available' || (detail !== undefined && action.id === 'equip');
-  return `<button type="button" class="button ${primary ? 'button-primary' : 'button-secondary'}" data-action="${action.id ?? ''}" data-item="${item.id}"${detail === undefined ? '' : ` data-detail="${Number(detail)}"`}${fit ? ` data-fit="${fit.id}"` : ''} aria-label="${label}" ${action.disabled ? 'disabled' : ''}>${action.label}</button>`;
+  return `<button type="button" class="button ${primary ? 'button-primary' : 'button-secondary'}" data-action="${action.id ?? ''}" data-item="${item.id}"${detail === undefined ? '' : ` data-detail="${Number(detail)}"`}${fit ? ` data-fit="${fit.id}"` : ''}${chooseFit ? ' aria-haspopup="dialog"' : ''} aria-label="${label}" ${action.disabled ? 'disabled' : ''}>${action.label}</button>`;
 }
 
 function shopCard(item, chapter, preview = false) {
   const status = wardrobeStatus(item);
   const badge = preview ? `${icon('lock')} Next unlock`
     : status === 'equipped' ? `${icon('check')} ${wearable(item) ? 'Wearing' : 'Equipped'}` : status === 'owned' ? 'Owned' : '';
-  const tryOn = wearable(item) && status !== 'locked' ? `<button type="button" class="button button-quiet" data-action="try-on" data-item="${item.id}" aria-label="Try on ${item.name}" aria-haspopup="dialog">Try on</button>` : '';
+  const hasTryOn = wearable(item) && status !== 'locked' && !(status === 'owned' && needsFittedOutfit(item));
+  const tryOn = hasTryOn ? `<button type="button" class="button button-quiet" data-action="try-on" data-item="${item.id}" aria-label="Try on ${item.name}" aria-haspopup="dialog">Try on</button>` : '';
   return `<article class="panel shop-card${status === 'equipped' ? ' is-worn' : ''}${preview ? ' is-preview' : ''}">
     <div class="shop-photo">
       ${item.slot === 'look' ? outfitPhoto(item, chapter) : `<img src="${itemPhoto(item)}" alt="" width="510" height="510" loading="lazy">`}
@@ -641,8 +651,7 @@ function shopAction(button) {
   else if (action === 'equip') {
     const current = activeLook();
     const shoe = getEquippedItem(progress, 'shoes');
-    if (!fromTryOn && ((item.slot === 'shoes' && !footwearPortrait(current.art, id))
-      || (item.slot === 'look' && shoe && !footwearPortrait(item.art, shoe.id)))) {
+    if (!fromTryOn && (needsFittedOutfit(item) || (item.slot === 'look' && shoe && !footwearPortrait(item.art, shoe.id)))) {
       showTryOn(item);
       return;
     }
@@ -936,7 +945,7 @@ function sparks(step, impactDelays, strong = false) {
   if (motionPreference.matches) return;
   if (step.supernova) effectElement('blast supernova', Math.floor(SIZE * SIZE / 2));
   for (const { index, power } of step.triggered) effectElement(`blast ${power}`, index);
-  const radius = boardStepSize() * (strong ? 1.12 : impactDelays ? .91 : .63);
+  const radius = boardStepSize() * (step.supernova ? 1.65 : strong ? 1.12 : impactDelays ? .91 : .63);
   for (const index of step.cleared) {
     const color = tileSpark[cells[index].dataset.shape.split('/')[0]];
     const delay = impactDelays?.get(index) ?? 0;
@@ -962,20 +971,24 @@ function callout(text, points = 0, style = '') {
   if (motionPreference.matches) return;
   clearTimeout(comboTimer);
   combo.innerHTML = `<span class="combo-title">${text}</span>${points ? `<span class="combo-points">+${points.toLocaleString()}</span>` : ''}`;
-  combo.classList.remove('pop', 'is-special', 'is-showstopper');
+  combo.classList.remove('pop', 'is-special', 'is-showstopper', 'is-supernova');
   void combo.offsetWidth;
   combo.classList.add('pop');
   if (style) combo.classList.add(style);
   comboTimer = setTimeout(() => { combo.textContent = ''; }, 760);
 }
 
-function pulseStage(effect) {
+function pulseStage(effect, duration = 700) {
   if (motionPreference.matches) return;
   clearTimeout(impactTimer);
-  stage.classList.remove('big-drop', 'power-hit', 'major-hit');
+  stage.classList.remove(...stageEffects);
   void stage.offsetWidth;
   stage.classList.add(effect);
-  impactTimer = setTimeout(() => stage.classList.remove(effect), 700);
+  impactTimer = setTimeout(() => stage.classList.remove(effect), duration);
+}
+
+function vibrate(pattern) {
+  if (!motionPreference.matches && !document.hidden) navigator.vibrate?.(pattern);
 }
 
 function prepareClear(step, impactDelays) {
@@ -989,13 +1002,10 @@ function prepareClear(step, impactDelays) {
 }
 
 async function animatePowerHit(step, detail) {
-  const strong = step.supernova || detail.powers.length > 1
-    || detail.powers.includes('burst') || detail.powers.includes('prism');
-  const title = step.supernova ? 'Supernova!' : detail.powers.length > 1
+  const strong = detail.powers.length > 1 || detail.powers.includes('burst') || detail.powers.includes('prism');
+  const title = detail.powers.length > 1
     ? 'Lightning chain!' : powers[detail.powers[0]].fired;
-  const blasts = step.supernova
-    ? [{ source: Math.floor(SIZE * SIZE / 2), targets: step.cleared }]
-    : step.blasts;
+  const blasts = step.blasts;
   const delays = new Map();
   const edges = [];
   const cleared = new Set(step.cleared);
@@ -1019,16 +1029,50 @@ async function animatePowerHit(step, detail) {
   pulseStage(strong ? 'major-hit' : 'power-hit');
   prepareClear(step, delays);
   sparks(step, delays, strong);
-  if (!motionPreference.matches) {
-    showLightning(effects, edges, strong);
-    if (!document.hidden) navigator.vibrate?.(strong ? [35, 25, 55] : 25);
-  }
-  const audiblePowers = step.supernova ? ['burst', 'prism'] : detail.powers;
-  sound('blast', { ...detail, powers: audiblePowers, strong });
+  if (!motionPreference.matches) showLightning(effects, edges, strong);
+  vibrate(strong ? [35, 25, 55] : 25);
+  sound('blast', { ...detail, strong });
   setMessage(title);
   await pause(strong ? 175 : 115);
   callout(title, step.points, 'is-special');
   await pause(strong ? 430 : 260);
+  return title;
+}
+
+async function animateSupernova(step) {
+  const title = 'Supernova!';
+  const center = Math.floor(SIZE * SIZE / 2);
+  const from = gridPoint(center);
+  const stride = Math.max(1, boardStepSize());
+  const delays = new Map();
+  const edges = [];
+  for (const index of step.cleared) {
+    const to = gridPoint(index);
+    const delay = Math.round(Math.hypot(to.x - from.x, to.y - from.y) / stride * 48);
+    delays.set(index, delay);
+    if (index !== center) edges.push({ from, to, delay });
+  }
+
+  if (!motionPreference.matches) {
+    setMessage('Supernova charging…');
+    pulseStage('supernova-charging', supernovaChargeMs + 50);
+    const core = effectElement('supernova-core', center);
+    sound('supernova-charge');
+    vibrate(32);
+    await pause(supernovaChargeMs);
+    core.remove();
+  }
+
+  setMessage(title);
+  sound('supernova-blast');
+  vibrate([110, 48, 70, 45, 45, 56, 30]);
+  pulseStage('supernova-hit', supernovaHitMs + 120);
+  prepareClear(step, delays);
+  sparks(step, delays, true);
+  if (!motionPreference.matches) showLightning(effects, edges, true);
+  await pause(90);
+  callout(title, step.points, 'is-supernova');
+  await pause(supernovaHitMs - 90);
   return title;
 }
 
@@ -1126,7 +1170,9 @@ async function animateRound(result, swap) {
       const detail = { cascade: step.cascade, cleared: step.cleared.length, powers: triggered };
       const bigDrop = step.cascade >= 3 || step.cleared.length >= 8 || step.falls.some(fall => fall.distance >= 4);
       const blastStep = step.supernova || triggered.length > 0;
-      if (blastStep) {
+      if (step.supernova) {
+        summary = await animateSupernova(step);
+      } else if (blastStep) {
         summary = await animatePowerHit(step, detail);
       } else {
         prepareClear(step);
@@ -1155,7 +1201,13 @@ async function animateRound(result, swap) {
         if (!blastStep && step.cascade < 3) callout(`${power.name} ready!`, step.points, 'is-special');
         sound('create', { ...detail, powers: created });
       }
-      if (bigDrop || step.cascade > 1) {
+      if (step.supernova && !motionPreference.matches) {
+        await pause(176);
+        pulseStage('supernova-landing', 360);
+        sound('supernova-landing');
+        vibrate([55, 36, 27]);
+        await pause(230);
+      } else if (!step.supernova && (bigDrop || step.cascade > 1)) {
         await pause(120);
         if (bigDrop && !blastStep) pulseStage('big-drop');
         sound('drop', { ...detail, cleared: bigDrop ? Math.max(detail.cleared, 8) : detail.cleared });

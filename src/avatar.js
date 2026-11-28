@@ -1,4 +1,4 @@
-import { footwearPortrait } from './wardrobe-fits.js?v=1';
+import { footwearPortrait } from './wardrobe-fits.js?v=2';
 
 const SIZE = 960;
 

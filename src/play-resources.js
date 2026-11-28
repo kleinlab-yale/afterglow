@@ -1,4 +1,4 @@
-import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=4';
+import { LEVELS, SIZE, TILES, levelForSavedBoard } from './engine.js?v=5';
 
 export const MAX_LIVES = 3;
 export const LIFE_REFILL_HOURS = 2;
@@ -7,7 +7,7 @@ export const STARS_PER_SUPERNOVA = 24;
 const RECOVERY_MS = LIFE_REFILL_HOURS * 60 * 60 * 1000;
 const LEGACY_RECOVERY_MS = 30 * 60 * 1000;
 const STORAGE_KEY = 'afterglow.play.v1';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const tileTypes = new Set(TILES.map(({ id }) => id));
 const powers = new Set(['row', 'column', 'burst', 'prism', 'firecracker']);
 let sessionSave;
@@ -21,13 +21,16 @@ function count(value) {
   return integerBetween(value, 0, Number.MAX_SAFE_INTEGER) ? value : 0;
 }
 
-function normalizeRound(round) {
+function normalizeRound(round, previousBalance = false) {
   const game = round?.game;
   const levelId = typeof game?.level === 'number' ? game.level : game?.level?.id;
   if (!integerBetween(levelId, 1, LEVELS.length) || typeof round.boosted !== 'boolean') return null;
 
   if (!Array.isArray(game.board) || game.board.length !== SIZE * SIZE) return null;
-  const level = levelForSavedBoard(levelId, game.board, round.intro === true || game.level?.intro === true);
+  const level = levelForSavedBoard(
+    levelId, game.board, round.intro === true || game.level?.intro === true,
+    previousBalance || round.previousBalance === true || game.level?.previousBalance === true,
+  );
   if (!['playing', 'lost'].includes(game.status) ||
       !integerBetween(game.moves, 0, level.moves) ||
       (game.status === 'lost') !== (game.moves === 0) ||
@@ -68,7 +71,7 @@ function normalizeRound(round) {
   };
 }
 
-function normalizeResources(value) {
+function normalizeResources(value, previousBalance = false) {
   const lives = integerBetween(value?.lives, 0, Number.MAX_SAFE_INTEGER) ? Math.min(value.lives, MAX_LIVES) : MAX_LIVES;
   const nextLifeAt = lives === MAX_LIVES ? null
     : integerBetween(value?.nextLifeAt, 1, Number.MAX_SAFE_INTEGER) ? value.nextLifeAt
@@ -79,7 +82,7 @@ function normalizeResources(value) {
     earnedStars: count(value?.earnedStars),
     supernovas: count(value?.supernovas),
     firecrackers: count(value?.firecrackers),
-    round: normalizeRound(value?.round),
+    round: normalizeRound(value?.round, previousBalance),
   };
 }
 
@@ -93,7 +96,7 @@ export function loadPlayResources() {
       // Keep the timer's original start and apply the new refill interval.
       value.nextLifeAt += RECOVERY_MS - LEGACY_RECOVERY_MS;
     }
-    return normalizeResources(value);
+    return normalizeResources(value, value?.version === undefined || value.version < SAVE_VERSION);
   } catch {
     return normalizeResources(sessionSave);
   }
@@ -107,6 +110,7 @@ export function savePlayResources(resources) {
     const round = state.round ? {
       boosted: state.round.boosted,
       ...(state.round.game.level.intro && { intro: true }),
+      ...(state.round.game.level.previousBalance && { previousBalance: true }),
       game: { ...state.round.game, level: state.round.game.level.id },
     } : null;
     storage?.setItem(STORAGE_KEY, JSON.stringify({ ...state, round, version: SAVE_VERSION }));
